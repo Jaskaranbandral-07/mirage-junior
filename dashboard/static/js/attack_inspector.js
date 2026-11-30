@@ -136,36 +136,36 @@ def _fake_env_response(self, domain: str):
 
         overlay = document.createElement('div');
         overlay.id = 'attack-inspector-modal';
-        overlay.style.cssText = 'position:fixed;inset:0;z-index:2000;background:rgba(5,9,17,0.82);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:18px;';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:2000;background:rgba(5,9,17,0.72);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:18px;';
         overlay.innerHTML = `
-            <div style="background:#0d1320;border:1px solid rgba(0,212,255,0.35);border-radius:14px;max-width:860px;width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,0.65);">
-                <div style="padding:16px 22px;border-bottom:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center;gap:12px;">
+            <div style="background:var(--card-bg);border:1px solid var(--border);border-radius:14px;max-width:860px;width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,0.45);">
+                <div style="padding:16px 22px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:12px;">
                     <div>
-                        <div style="font-size:0.75rem;color:#00d4ff;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;">MIRAGE Shield Execution Trace</div>
-                        <h3 id="aim-title" style="margin:2px 0 0;color:#f8fafc;font-size:1.1rem;"></h3>
+                        <div style="font-size:0.75rem;color:var(--neon-cyan);font-weight:700;letter-spacing:0.6px;text-transform:uppercase;">MIRAGE Shield Execution Trace</div>
+                        <h3 id="aim-title" style="margin:2px 0 0;color:var(--text-bright);font-size:1.1rem;"></h3>
                     </div>
-                    <button id="aim-close-btn" style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700;">&times; Close</button>
+                    <button id="aim-close-btn" style="background:var(--bg-dark);color:var(--text-bright);border:1px solid var(--border);border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700;">&times; Close</button>
                 </div>
 
-                <div id="aim-badges" style="padding:12px 22px;background:#090d16;border-bottom:1px solid #1e293b;display:flex;gap:10px;flex-wrap:wrap;font-size:0.78rem;"></div>
+                <div id="aim-badges" style="padding:12px 22px;background:var(--bg-dark);border-bottom:1px solid var(--border);display:flex;gap:10px;flex-wrap:wrap;font-size:0.78rem;"></div>
 
-                <div style="padding:10px 22px 0;border-bottom:1px solid #1e293b;display:flex;gap:8px;flex-wrap:wrap;">
+                <div style="padding:10px 22px 0;border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;">
                     <button class="btn btn-primary aim-tab" data-tab="flow" style="padding:6px 14px;font-size:0.8rem;">1. Method &amp; How It Worked</button>
-                    <button class="btn aim-tab" data-tab="code" style="padding:6px 14px;font-size:0.8rem;background:#161e2e;color:#94a3b8;border:1px solid #263145;">2. Python Code Executed</button>
-                    <button class="btn aim-tab" data-tab="payload" style="padding:6px 14px;font-size:0.8rem;background:#161e2e;color:#94a3b8;border:1px solid #263145;">3. Captured Request &amp; Response</button>
+                    <button class="btn aim-tab" data-tab="code" style="padding:6px 14px;font-size:0.8rem;background:var(--bg-dark);color:var(--text-muted);border:1px solid var(--border);">2. Python Code Executed</button>
+                    <button class="btn aim-tab" data-tab="payload" style="padding:6px 14px;font-size:0.8rem;background:var(--bg-dark);color:var(--text-muted);border:1px solid var(--border);">3. Captured Request &amp; Response</button>
                 </div>
 
                 <div style="padding:18px 22px;overflow-y:auto;flex:1;">
                     <div id="aim-panel-flow"></div>
                     <div id="aim-panel-code" style="display:none;">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                            <span id="aim-sig" style="font-size:0.8rem;color:#fbbf24;font-family:monospace;"></span>
-                            <button id="aim-copy-code" class="btn" style="padding:4px 10px;font-size:0.75rem;background:rgba(0,255,65,0.12);color:#00ff41;border:1px solid rgba(0,255,65,0.35);">Copy Code</button>
+                            <span id="aim-sig" style="font-size:0.8rem;color:var(--neon-yellow);font-family:monospace;"></span>
+                            <button id="aim-copy-code" class="btn" style="padding:4px 10px;font-size:0.75rem;background:rgba(0,255,65,0.12);color:var(--neon-green);border:1px solid rgba(0,255,65,0.35);">Copy Code</button>
                         </div>
-                        <pre id="aim-code-pre" style="margin:0;padding:14px;background:#050811;border:1px solid #1e293b;border-radius:8px;color:#4ade80;font-size:0.78rem;line-height:1.5;overflow-x:auto;"></pre>
+                        <pre id="aim-code-pre" style="margin:0;padding:14px;background:var(--bg-darker);border:1px solid var(--border);border-radius:8px;color:var(--neon-green);font-size:0.78rem;line-height:1.5;overflow-x:auto;"></pre>
                     </div>
                     <div id="aim-panel-payload" style="display:none;">
-                        <pre id="aim-payload-pre" style="margin:0;padding:14px;background:#050811;border:1px solid #1e293b;border-radius:8px;color:#38bdf8;font-size:0.78rem;line-height:1.5;overflow-x:auto;white-space:pre-wrap;"></pre>
+                        <pre id="aim-payload-pre" style="margin:0;padding:14px;background:var(--bg-darker);border:1px solid var(--border);border-radius:8px;color:var(--neon-cyan);font-size:0.78rem;line-height:1.5;overflow-x:auto;white-space:pre-wrap;"></pre>
                     </div>
                 </div>
             </div>
@@ -200,9 +200,9 @@ def _fake_env_response(self, domain: str):
         overlay.querySelectorAll('.aim-tab').forEach((b) => {
             const active = b.dataset.tab === tabName;
             b.classList.toggle('btn-primary', active);
-            b.style.background = active ? '' : '#161e2e';
-            b.style.color = active ? '' : '#94a3b8';
-            b.style.border = active ? '' : '1px solid #263145';
+            b.style.background = active ? '' : 'var(--bg-dark)';
+            b.style.color = active ? '' : 'var(--text-muted)';
+            b.style.border = active ? '' : '1px solid var(--border)';
         });
         overlay.querySelector('#aim-panel-flow').style.display = tabName === 'flow' ? 'block' : 'none';
         overlay.querySelector('#aim-panel-code').style.display = tabName === 'code' ? 'block' : 'none';
@@ -230,30 +230,30 @@ def _fake_env_response(self, domain: str):
             <span class="badge badge-scanner">Event: ${esc(ev.event_type || 'shield')}</span>
             <span class="badge badge-suspicious">MITRE: ${esc(ev.mitre_id || 'N/A')}</span>
             <span class="badge ${score >= 25 ? 'badge-critical' : 'badge-active'}">Score: ${score}/100 ${score >= 25 ? '(Auto-Quarantined)' : ''}</span>
-            <span style="padding:4px 9px;background:#161e2e;border:1px solid #263145;border-radius:6px;color:#00d4ff;font-family:monospace;">IP: ${esc(ev.ip_address || '-')}</span>
-            <span style="padding:4px 9px;background:#161e2e;border:1px solid #263145;border-radius:6px;color:#a5f3fc;font-family:monospace;">${esc(methodUsed)} ${esc(targetPath)}</span>
+            <span style="padding:4px 9px;background:var(--card-bg);border:1px solid var(--border);border-radius:6px;color:var(--neon-cyan);font-family:monospace;">IP: ${esc(ev.ip_address || '-')}</span>
+            <span style="padding:4px 9px;background:var(--card-bg);border:1px solid var(--border);border-radius:6px;color:var(--text-bright);font-family:monospace;">${esc(methodUsed)} ${esc(targetPath)}</span>
         `;
 
         const stepsHtml = profile.explanation.map((line, i) => `
-            <div style="display:flex;gap:12px;align-items:flex-start;padding:10px 12px;background:#131b2b;border:1px solid #222e46;border-radius:8px;margin-bottom:8px;">
-                <span style="min-width:24px;height:24px;border-radius:999px;background:rgba(0,212,255,0.16);color:#00d4ff;display:grid;place-items:center;font-weight:800;font-size:0.78rem;">${i + 1}</span>
-                <div style="color:#cbd5e1;font-size:0.86rem;line-height:1.45;">${esc(line)}</div>
+            <div style="display:flex;gap:12px;align-items:flex-start;padding:10px 12px;background:var(--bg-dark);border:1px solid var(--border);border-radius:8px;margin-bottom:8px;">
+                <span style="min-width:24px;height:24px;border-radius:999px;background:rgba(0,212,255,0.16);color:var(--neon-cyan);display:grid;place-items:center;font-weight:800;font-size:0.78rem;">${i + 1}</span>
+                <div style="color:var(--text-main);font-size:0.86rem;line-height:1.45;">${esc(line)}</div>
             </div>
         `).join('');
 
         overlay.querySelector('#aim-panel-flow').innerHTML = `
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:14px;">
-                <div style="background:#090d16;border:1px solid #1e293b;border-radius:8px;padding:10px;">
-                    <div style="font-size:0.72rem;color:#94a3b8;text-transform:uppercase;">Runtime Source</div>
-                    <div style="color:#00ff41;font-family:monospace;font-size:0.85rem;margin-top:3px;">${esc(sourceLayer)}</div>
+                <div style="background:var(--bg-dark);border:1px solid var(--border);border-radius:8px;padding:10px;">
+                    <div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;">Runtime Source</div>
+                    <div style="color:var(--neon-green);font-family:monospace;font-size:0.85rem;margin-top:3px;">${esc(sourceLayer)}</div>
                 </div>
-                <div style="background:#090d16;border:1px solid #1e293b;border-radius:8px;padding:10px;">
-                    <div style="font-size:0.72rem;color:#94a3b8;text-transform:uppercase;">Defense Function Called</div>
-                    <div style="color:#00d4ff;font-family:monospace;font-size:0.82rem;margin-top:3px;">${esc(defenseFn)}</div>
+                <div style="background:var(--bg-dark);border:1px solid var(--border);border-radius:8px;padding:10px;">
+                    <div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;">Defense Function Called</div>
+                    <div style="color:var(--neon-cyan);font-family:monospace;font-size:0.82rem;margin-top:3px;">${esc(defenseFn)}</div>
                 </div>
-                <div style="background:#090d16;border:1px solid #1e293b;border-radius:8px;padding:10px;">
-                    <div style="font-size:0.72rem;color:#94a3b8;text-transform:uppercase;">Fake Data Served</div>
-                    <div style="color:#fbbf24;font-family:monospace;font-size:0.85rem;margin-top:3px;">${esc(fakeCount)} decoy records</div>
+                <div style="background:var(--bg-dark);border:1px solid var(--border);border-radius:8px;padding:10px;">
+                    <div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;">Fake Data Served</div>
+                    <div style="color:var(--neon-yellow);font-family:monospace;font-size:0.85rem;margin-top:3px;">${esc(fakeCount)} decoy records</div>
                 </div>
             </div>
             ${stepsHtml}

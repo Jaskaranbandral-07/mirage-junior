@@ -714,6 +714,96 @@ def test_cold_container_test_absorb_auto_recovers_and_returns_snapshot(isolated_
     assert data["dashboard_data"]["ips_quarantined"] == 1
 
 
+def test_full_state_export_and_idempotent_cold_restore(isolated_shield):
+    """Exported state restores sites, attacks, creds, and quarantines onto a wiped DB without duplicates."""
+    from dashboard.app import create_app
+    from mirage_shield import shield_proxy
+
+    shield, _ = isolated_shield
+    shield_proxy._shared_shield_instance = shield
+    app = create_app()
+    client = app.test_client()
+
+    reg = client.post("/api/sites/register", json={"target_url": "https://persist-demo.io", "owner_name": "PersistCo"}).get_json()
+    sid = reg["site_id"]
+
+    assert client.post(f"/api/site/{sid}/test-absorb", json={"kind": "sqli"}, headers={"X-MIRAGE-Client-IP": "198.51.100.71"}).status_code == 200
+    assert client.post(f"/api/site/{sid}/test-absorb", json={"kind": "cred_trap"}, headers={"X-MIRAGE-Client-IP": "198.51.100.72"}).status_code == 200
+
+    exp_res = client.get("/api/state/export")
+    assert exp_res.status_code == 200
+    exported = exp_res.get_json()["state"]
+    assert len(exported["sites"]) == 1
+    assert exported["sites"][0]["total_absorbed"] == 2
+    assert len(exported["events"]) == 2
+    assert len(exported["credentials"]) == 1
+    assert len(exported["quarantine_log"]) == 2
+
+    # Simulate browser close + fresh cold serverless container DB
+    from database.db_manager import DatabaseManager
+    conn = DatabaseManager().get_connection()
+    for tbl in ("sites", "events", "attackers", "site_attackers", "credentials", "quarantine_log", "honeytoken_triggers"):
+        conn.execute(f"DELETE FROM {tbl}")
+    conn.commit()
+    conn.close()
+
+    assert client.get("/api/attacks/feed").get_json()["total"] == 0
+    assert client.get("/api/quarantine/feed").get_json()["currently_active"] == 0
+
+    # First restore repopulates everything identically
+    r1 = client.post("/api/state/restore", json={"state": exported}).get_json()
+    assert r1["success"] is True
+    assert r1["summary"]["restored_sites"] == 1
+    assert r1["summary"]["restored_events"] == 2
+    assert r1["summary"]["restored_creds"] == 1
+    assert r1["summary"]["restored_quarantines"] == 2
+
+    # Second restore must be 100% idempotent (0 duplicates added)
+    r2 = client.post("/api/state/restore", json={"state": exported}).get_json()
+    assert r2["success"] is True
+    assert r2["summary"]["restored_sites"] == 0
+    assert r2["summary"]["restored_events"] == 0
+    assert r2["summary"]["restored_creds"] == 0
+    assert r2["summary"]["restored_quarantines"] == 0
+
+    stats = client.get(f"/api/site/{sid}/stats").get_json()
+    assert stats["total_hits"] == 2
+    assert stats["creds_captured"] == 1
+    assert stats["ips_quarantined"] == 2
+    assert stats["site"]["total_absorbed"] == 2
+    assert client.get("/api/attacks/feed").get_json()["total"] == 2
+    assert client.get("/api/quarantine/feed").get_json()["currently_active"] == 2
+
+
+def test_theme_switcher_and_persistence_scripts_rendered(isolated_shield):
+    """Verify Dark/Light theme switcher, View Transition JS, and hydration hooks render cleanly."""
+    from dashboard.app import create_app
+    from mirage_shield import shield_proxy
+
+    shield, _ = isolated_shield
+    shield_proxy._shared_shield_instance = shield
+    client = create_app().test_client()
+
+    for route in ("/sites", "/attacks", "/quarantine", "/shield"):
+        res = client.get(route)
+        assert res.status_code == 200
+        assert b"data-theme-toggle" in res.data
+        assert b"mirage_theme_v1" in res.data
+        assert b"theme_switcher.js" in res.data
+        assert b"site_sync.js" in res.data
+
+    css_res = client.get("/static/css/style.css")
+    assert css_res.status_code == 200
+    assert b':root[data-theme="light"]' in css_res.data
+    assert b"::view-transition-new(root)" in css_res.data
+
+    theme_js = client.get("/static/js/theme_switcher.js")
+    assert theme_js.status_code == 200
+    assert b"startViewTransition" in theme_js.data
+    assert b"mirage:themechange" in theme_js.data
+
+
+
 
 
 

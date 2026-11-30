@@ -546,3 +546,322 @@ class DatabaseManager:
 
     def get_attack_timeline_data(self):
         return self.get_recent_events()
+
+    # ═══════════════════════════════════════════════════
+    # Serverless / Cross-Session Full State Snapshot Sync
+    # ═══════════════════════════════════════════════════
+
+    def export_full_state(self, event_limit: int = 150, cred_limit: int = 100, q_limit: int = 100) -> dict:
+        """Export a compact JSON snapshot of sites and telemetry for browser persistence."""
+        conn = self.get_connection()
+        conn.row_factory = sqlite3.Row
+        sites = [
+            dict(r)
+            for r in conn.execute(
+                '''
+                SELECT s.*,
+                       (SELECT COUNT(*) FROM events e WHERE e.site_id = s.site_id) AS event_count,
+                       (SELECT COUNT(*) FROM site_attackers sa WHERE sa.site_id = s.site_id) AS attacker_count,
+                       (SELECT COUNT(*) FROM credentials cr WHERE cr.site_id = s.site_id) AS cred_count,
+                       (SELECT COUNT(*) FROM quarantine_log q WHERE q.site_id = s.site_id AND q.is_active = 1) AS active_blocks
+                FROM sites s
+                ORDER BY COALESCE(s.last_attack_at, s.created_at) DESC
+                LIMIT 50
+                '''
+            ).fetchall()
+        ]
+        attackers = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM attackers ORDER BY last_seen DESC LIMIT 200"
+            ).fetchall()
+        ]
+        site_attackers = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM site_attackers ORDER BY last_seen DESC LIMIT 300"
+            ).fetchall()
+        ]
+        events = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT site_id, timestamp, ip_address, port, protocol, event_type, details, threat_pts, mitre_id FROM events ORDER BY timestamp DESC, id DESC LIMIT ?",
+                (int(event_limit),),
+            ).fetchall()
+        ]
+        events.reverse()
+        credentials = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT site_id, timestamp, ip_address, protocol, username, password, success FROM credentials ORDER BY timestamp DESC, id DESC LIMIT ?",
+                (int(cred_limit),),
+            ).fetchall()
+        ]
+        credentials.reverse()
+        quarantine_log = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT site_id, ip_address, blocked_at, expires_at, reason, threat_score, is_active, unblocked_by FROM quarantine_log ORDER BY blocked_at DESC, id DESC LIMIT ?",
+                (int(q_limit),),
+            ).fetchall()
+        ]
+        quarantine_log.reverse()
+        conn.close()
+        return {
+            "sites": sites,
+            "attackers": attackers,
+            "site_attackers": site_attackers,
+            "events": events,
+            "credentials": credentials,
+            "quarantine_log": quarantine_log,
+        }
+
+    def restore_full_state(self, state: dict) -> dict:
+        """
+        Idempotently restore saved sites, events, attackers, credentials, and quarantine records.
+        Never duplicates existing rows and preserves higher live server counters.
+        """
+        if not isinstance(state, dict):
+            return {"restored_sites": 0, "restored_events": 0, "restored_creds": 0, "restored_quarantines": 0}
+
+        conn = self.get_connection()
+        conn.row_factory = sqlite3.Row
+        c = conn.cursor()
+
+        restored_sites = 0
+        restored_events = 0
+        restored_creds = 0
+        restored_quarantines = 0
+
+        # 1. Sites
+        for s in (state.get("sites") or [])[:50]:
+            if not isinstance(s, dict):
+                continue
+            target = (s.get("target_url") or s.get("domain") or "").strip()
+            if not target:
+                continue
+            try:
+                norm_id, domain, norm_url = self.normalize_site_target(target)
+            except ValueError:
+                continue
+            site_id = (s.get("site_id") or norm_id).strip() or norm_id
+            owner = (s.get("owner_name") or "Customer").strip()[:80] or "Customer"
+            api_key = (s.get("api_key") or "").strip()
+            if not api_key.startswith("ms_live_"):
+                api_key = f"ms_live_{secrets.token_hex(16)}"
+            dash_key = (s.get("dashboard_key") or "").strip()
+            if not dash_key.startswith("dash_"):
+                dash_key = f"dash_{secrets.token_hex(12)}"
+            in_absorbed = max(0, int(s.get("total_absorbed") or 0))
+            in_fake = max(0, int(s.get("fake_records_served") or 0))
+            in_created = s.get("created_at")
+            in_last_atk = s.get("last_attack_at")
+
+            existing = c.execute(
+                "SELECT * FROM sites WHERE site_id = ? OR domain = ?",
+                (site_id, domain),
+            ).fetchone()
+            if not existing:
+                # Guarantee unique api_key / dashboard_key before inserting
+                if c.execute("SELECT 1 FROM sites WHERE api_key = ?", (api_key,)).fetchone():
+                    api_key = f"ms_live_{secrets.token_hex(16)}"
+                if c.execute("SELECT 1 FROM sites WHERE dashboard_key = ?", (dash_key,)).fetchone():
+                    dash_key = f"dash_{secrets.token_hex(12)}"
+                c.execute(
+                    '''
+                    INSERT INTO sites (site_id, domain, target_url, owner_name, api_key, dashboard_key, created_at, last_attack_at, total_absorbed, fake_records_served)
+                    VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?, ?)
+                    ''',
+                    (site_id, domain, norm_url, owner, api_key, dash_key, in_created, in_last_atk, in_absorbed, in_fake),
+                )
+                restored_sites += 1
+            else:
+                new_abs = max(int(existing["total_absorbed"] or 0), in_absorbed)
+                new_fake = max(int(existing["fake_records_served"] or 0), in_fake)
+                cur_last = existing["last_attack_at"]
+                new_last = max([x for x in (cur_last, in_last_atk) if x], default=None)
+                c.execute(
+                    "UPDATE sites SET total_absorbed = ?, fake_records_served = ?, last_attack_at = ? WHERE site_id = ?",
+                    (new_abs, new_fake, new_last, existing["site_id"]),
+                )
+
+        # 2. Global attackers
+        valid_classes = ("SCANNER", "SUSPICIOUS", "ACTIVE_THREAT", "CRITICAL")
+        for a in (state.get("attackers") or [])[:200]:
+            if not isinstance(a, dict) or not a.get("ip_address"):
+                continue
+            ip = str(a["ip_address"]).strip()
+            cls_val = a.get("classification") if a.get("classification") in valid_classes else "SCANNER"
+            in_events = max(0, int(a.get("total_events") or 0))
+            in_score = max(0, min(100, int(a.get("threat_score") or 0)))
+            in_quar = 1 if a.get("is_quarantined") else 0
+            ex = c.execute("SELECT * FROM attackers WHERE ip_address = ?", (ip,)).fetchone()
+            if not ex:
+                c.execute(
+                    '''
+                    INSERT INTO attackers (ip_address, first_seen, last_seen, total_events, threat_score, classification, country, city, isp, latitude, longitude, is_quarantined)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ''',
+                    (
+                        ip, a.get("first_seen"), a.get("last_seen"), in_events, in_score, cls_val,
+                        a.get("country"), a.get("city"), a.get("isp"), a.get("latitude"), a.get("longitude"), in_quar,
+                    ),
+                )
+            else:
+                best_score = max(int(ex["threat_score"] or 0), in_score)
+                best_cls = cls_val if in_score >= int(ex["threat_score"] or 0) else (ex["classification"] or cls_val)
+                best_last = max([x for x in (ex["last_seen"], a.get("last_seen")) if x], default=None)
+                best_first = min([x for x in (ex["first_seen"], a.get("first_seen")) if x], default=None)
+                c.execute(
+                    '''
+                    UPDATE attackers
+                    SET first_seen = ?, last_seen = ?, total_events = ?, threat_score = ?, classification = ?,
+                        is_quarantined = MAX(COALESCE(is_quarantined, 0), ?)
+                    WHERE ip_address = ?
+                    ''',
+                    (
+                        best_first, best_last,
+                        max(int(ex["total_events"] or 0), in_events),
+                        best_score,
+                        best_cls if best_cls in valid_classes else "SCANNER",
+                        in_quar, ip,
+                    ),
+                )
+
+        # 3. Per-site attackers
+        for sa in (state.get("site_attackers") or [])[:300]:
+            if not isinstance(sa, dict) or not sa.get("site_id") or not sa.get("ip_address"):
+                continue
+            sid = str(sa["site_id"]).strip()
+            ip = str(sa["ip_address"]).strip()
+            cls_val = sa.get("classification") if sa.get("classification") in valid_classes else "SCANNER"
+            in_events = max(0, int(sa.get("total_events") or 0))
+            in_score = max(0, min(100, int(sa.get("threat_score") or 0)))
+            in_quar = 1 if sa.get("is_quarantined") else 0
+            ex = c.execute(
+                "SELECT * FROM site_attackers WHERE site_id = ? AND ip_address = ?",
+                (sid, ip),
+            ).fetchone()
+            if not ex:
+                c.execute(
+                    '''
+                    INSERT INTO site_attackers (site_id, ip_address, first_seen, last_seen, total_events, threat_score, classification, country, city, isp, latitude, longitude, is_quarantined)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ''',
+                    (
+                        sid, ip, sa.get("first_seen"), sa.get("last_seen"), in_events, in_score, cls_val,
+                        sa.get("country"), sa.get("city"), sa.get("isp"), sa.get("latitude"), sa.get("longitude"), in_quar,
+                    ),
+                )
+            else:
+                best_score = max(int(ex["threat_score"] or 0), in_score)
+                best_cls = cls_val if in_score >= int(ex["threat_score"] or 0) else (ex["classification"] or cls_val)
+                best_last = max([x for x in (ex["last_seen"], sa.get("last_seen")) if x], default=None)
+                best_first = min([x for x in (ex["first_seen"], sa.get("first_seen")) if x], default=None)
+                c.execute(
+                    '''
+                    UPDATE site_attackers
+                    SET first_seen = ?, last_seen = ?, total_events = ?, threat_score = ?, classification = ?,
+                        is_quarantined = MAX(COALESCE(is_quarantined, 0), ?)
+                    WHERE site_id = ? AND ip_address = ?
+                    ''',
+                    (
+                        best_first, best_last,
+                        max(int(ex["total_events"] or 0), in_events),
+                        best_score,
+                        best_cls if best_cls in valid_classes else "SCANNER",
+                        in_quar, sid, ip,
+                    ),
+                )
+
+        # 4. Events (deduplicated)
+        existing_events = {
+            (r["site_id"] or "global", r["timestamp"], r["ip_address"], r["event_type"], r["details"] or "")
+            for r in c.execute("SELECT site_id, timestamp, ip_address, event_type, details FROM events").fetchall()
+        }
+        valid_protocols = {"SSH", "HTTP", "FTP", "HONEYTOKEN", "SHIELD", "API"}
+        for ev in (state.get("events") or [])[:150]:
+            if not isinstance(ev, dict) or not ev.get("ip_address") or not ev.get("event_type"):
+                continue
+            sid = str(ev.get("site_id") or "global")
+            ts = ev.get("timestamp")
+            ip = str(ev["ip_address"]).strip()
+            ev_type = str(ev["event_type"]).strip()
+            details = ev.get("details")
+            if isinstance(details, dict):
+                details = json.dumps(details)
+            proto = str(ev.get("protocol") or "SHIELD").upper()
+            if proto not in valid_protocols:
+                proto = "SHIELD"
+            key = (sid, ts, ip, ev_type, details or "")
+            if key in existing_events:
+                continue
+            c.execute(
+                '''
+                INSERT INTO events (site_id, timestamp, ip_address, port, protocol, event_type, details, threat_pts, mitre_id)
+                VALUES (?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?, ?, ?, ?, ?, ?)
+                ''',
+                (sid, ts, ip, ev.get("port"), proto, ev_type, details, int(ev.get("threat_pts") or 0), ev.get("mitre_id")),
+            )
+            existing_events.add(key)
+            restored_events += 1
+
+        # 5. Credentials (deduplicated)
+        existing_creds = {
+            (r["site_id"] or "global", r["timestamp"], r["ip_address"], r["username"] or "", r["password"] or "")
+            for r in c.execute("SELECT site_id, timestamp, ip_address, username, password FROM credentials").fetchall()
+        }
+        for cr in (state.get("credentials") or [])[:100]:
+            if not isinstance(cr, dict) or not cr.get("ip_address"):
+                continue
+            sid = str(cr.get("site_id") or "global")
+            ts = cr.get("timestamp")
+            ip = str(cr["ip_address"]).strip()
+            uname = str(cr.get("username") or "")
+            pw = str(cr.get("password") or "")
+            key = (sid, ts, ip, uname, pw)
+            if key in existing_creds:
+                continue
+            c.execute(
+                '''
+                INSERT INTO credentials (site_id, timestamp, ip_address, protocol, username, password, success)
+                VALUES (?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?, ?, ?, ?)
+                ''',
+                (sid, ts, ip, cr.get("protocol") or "HTTP", uname, pw, 1 if cr.get("success") else 0),
+            )
+            existing_creds.add(key)
+            restored_creds += 1
+
+        # 6. Quarantine log (deduplicated by site_id, ip_address, blocked_at)
+        existing_q = {
+            (r["site_id"] or "global", r["ip_address"], r["blocked_at"]): r["is_active"]
+            for r in c.execute("SELECT site_id, ip_address, blocked_at, is_active FROM quarantine_log").fetchall()
+        }
+        for q in (state.get("quarantine_log") or [])[:100]:
+            if not isinstance(q, dict) or not q.get("ip_address"):
+                continue
+            sid = str(q.get("site_id") or "global")
+            ip = str(q["ip_address"]).strip()
+            bat = q.get("blocked_at")
+            key = (sid, ip, bat)
+            if key in existing_q:
+                continue
+            is_act = 1 if q.get("is_active", 1) else 0
+            c.execute(
+                '''
+                INSERT INTO quarantine_log (site_id, ip_address, blocked_at, expires_at, reason, threat_score, is_active, unblocked_by)
+                VALUES (?, ?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?, ?, ?, ?)
+                ''',
+                (sid, ip, bat, q.get("expires_at"), q.get("reason"), q.get("threat_score"), is_act, q.get("unblocked_by")),
+            )
+            existing_q[key] = is_act
+            restored_quarantines += 1
+
+        conn.commit()
+        conn.close()
+        return {
+            "restored_sites": restored_sites,
+            "restored_events": restored_events,
+            "restored_creds": restored_creds,
+            "restored_quarantines": restored_quarantines,
+        }

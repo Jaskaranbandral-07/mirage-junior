@@ -5,11 +5,11 @@
 <div class="stats-grid" style="grid-template-columns: repeat(2, 1fr); margin-bottom: 24px;">
     <div class="stat-card" style="border-left-color: var(--neon-red);">
         <h3>Currently Quarantined</h3>
-        <p>{{ currently_active }}</p>
+        <p id="q-currently-active">{{ currently_active }}</p>
     </div>
     <div class="stat-card" style="border-left-color: var(--neon-blue);">
         <h3>Total Historical Blocks</h3>
-        <p>{{ total_blocked }}</p>
+        <p id="q-total-blocked">{{ total_blocked }}</p>
     </div>
 </div>
 
@@ -26,7 +26,7 @@
                 <th>Actions</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody id="q-active-body">
             {% if active %}
             {% for q in active %}
             <tr>
@@ -35,7 +35,7 @@
                 <td><span class="badge badge-critical">{{ q.threat_score or 100 }}</span></td>
                 <td>{{ q.blocked_at }}</td>
                 <td>{{ q.reason or 'Threat threshold exceeded' }}</td>
-                <td><button onclick="unblockIP('{{ q.ip_address }}')" class="btn btn-warning">Unblock</button></td>
+                <td><button onclick="unblockIP('{{ q.ip_address }}', '{{ q.site_id or 'global' }}')" class="btn btn-warning">Unblock</button></td>
             </tr>
             {% endfor %}
             {% else %}
@@ -58,7 +58,7 @@
                 <th>Resolution</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody id="q-history-body">
             {% if history %}
             {% for q in history %}
             <tr>
@@ -79,18 +79,80 @@
 {% endblock %}
 {% block scripts %}
 <script>
-function unblockIP(ip) {
+function renderQuarantineFeed(data) {
+    if (!data) return;
+    const esc = (window.MirageSiteSync && window.MirageSiteSync.escapeHtml) || ((v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
+    const curEl = document.getElementById('q-currently-active');
+    const totEl = document.getElementById('q-total-blocked');
+    if (curEl) curEl.textContent = Number(data.currently_active || 0);
+    if (totEl) totEl.textContent = Number(data.total_blocked || 0);
+
+    const activeBody = document.getElementById('q-active-body');
+    const active = data.active || [];
+    if (activeBody) {
+        activeBody.innerHTML = active.length
+            ? active.map(q => `<tr>
+                <td><a href="/attacker/${encodeURIComponent(q.ip_address || '')}">${esc(q.ip_address)}</a></td>
+                <td><code>${esc(q.site_id || 'global')}</code></td>
+                <td><span class="badge badge-critical">${Number(q.threat_score || 100)}</span></td>
+                <td>${esc(q.blocked_at)}</td>
+                <td>${esc(q.reason || 'Threat threshold exceeded')}</td>
+                <td><button onclick="unblockIP('${esc(q.ip_address)}', '${esc(q.site_id || 'global')}')" class="btn btn-warning">Unblock</button></td>
+            </tr>`).join('')
+            : '<tr><td colspan="6" class="text-muted" style="text-align: center; padding: 15px;">No active quarantines</td></tr>';
+    }
+
+    const histBody = document.getElementById('q-history-body');
+    const history = data.history || [];
+    if (histBody) {
+        histBody.innerHTML = history.length
+            ? history.map(q => `<tr>
+                <td><a href="/attacker/${encodeURIComponent(q.ip_address || '')}">${esc(q.ip_address)}</a></td>
+                <td>${esc(q.blocked_at)}</td>
+                <td>${esc(q.reason || 'Threat threshold exceeded')}</td>
+                <td>${esc(q.unblocked_by || 'Auto-expired')}</td>
+            </tr>`).join('')
+            : '<tr><td colspan="4" class="text-muted" style="text-align: center; padding: 15px;">No quarantine history</td></tr>';
+    }
+}
+
+async function refreshQuarantineFeed() {
+    try {
+        const res = await fetch('/api/quarantine/feed', { cache: 'no-store' });
+        if (!res.ok) return;
+        renderQuarantineFeed(await res.json());
+    } catch {}
+}
+
+function unblockIP(ip, siteId) {
     if (!confirm('Unblock ' + ip + '?')) return;
-    fetch('/api/unblock/' + ip, { method: 'POST' })
+    if (window.MirageSiteSync && window.MirageSiteSync.markIpUnblocked) {
+        window.MirageSiteSync.markIpUnblocked(ip, siteId && siteId !== 'global' ? siteId : undefined);
+    }
+    const qs = siteId && siteId !== 'global' ? ('?site_id=' + encodeURIComponent(siteId)) : '';
+    fetch('/api/unblock/' + encodeURIComponent(ip) + qs, { method: 'POST' })
         .then(r => r.json())
-        .then(data => {
+        .then(async (data) => {
             if (data.status === 'success') {
-                location.reload();
+                if (window.MirageSiteSync && window.MirageSiteSync.backupNow) {
+                    await window.MirageSiteSync.backupNow(true);
+                }
+                await refreshQuarantineFeed();
             } else {
                 alert('Error: ' + data.message);
             }
         })
         .catch(err => alert('Error: ' + err));
 }
+
+document.addEventListener('DOMContentLoaded', async () => {
+    if (window.MirageSiteSync && window.MirageSiteSync.ensureHydrated) {
+        await window.MirageSiteSync.ensureHydrated();
+        await refreshQuarantineFeed();
+    }
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refreshQuarantineFeed();
+    });
+});
 </script>
 {% endblock %}

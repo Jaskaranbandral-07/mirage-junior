@@ -1,11 +1,14 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>{% block title %}MIRAGE Shield — Deception WAF &amp; SOC{% endblock %}</title>
+    <script>
+        (function(){try{var t=localStorage.getItem('mirage_theme_v1');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();
+    </script>
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/mirage-junior-favicon.png') }}?v=3">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=4">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=5">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
@@ -17,6 +20,12 @@
             <span>MIRAGE <span class="neon-text">Shield</span></span>
         </div>
         <div class="mobile-top-right">
+            <button type="button" class="theme-toggle-btn theme-toggle-compact" data-theme-toggle aria-label="Toggle Light/Dark Theme" aria-pressed="false" title="Switch Theme">
+                <span class="theme-icon-wrap" aria-hidden="true">
+                    <i class="fa-solid fa-moon theme-icon-moon"></i>
+                    <i class="fa-solid fa-sun theme-icon-sun"></i>
+                </span>
+            </button>
             <div class="live-indicator-compact"><span class="pulse"></span> LIVE</div>
             <button class="mobile-menu-toggle" id="mobileDrawerOpenBtn" aria-label="Open Navigation Menu">
                 <i class="fa-solid fa-bars-staggered"></i>
@@ -159,7 +168,16 @@
                 <img src="{{ url_for('static', filename='img/mirage-junior-logo.png') }}?v=3" alt="MIRAGE Shield Crest" class="header-crest-img">
                 <h1>{% block header_title %}Dashboard{% endblock %}</h1>
             </div>
-            <div class="live-indicator"><span class="pulse"></span> LIVE MONITORING</div>
+            <div class="desktop-header-actions">
+                <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Toggle Light/Dark Theme" aria-pressed="false" title="Switch Theme">
+                    <span class="theme-icon-wrap" aria-hidden="true">
+                        <i class="fa-solid fa-moon theme-icon-moon"></i>
+                        <i class="fa-solid fa-sun theme-icon-sun"></i>
+                    </span>
+                    <span class="theme-label">Dark</span>
+                </button>
+                <div class="live-indicator"><span class="pulse"></span> LIVE MONITORING</div>
+            </div>
         </header>
 
         <main>
@@ -230,8 +248,9 @@
             }
         });
     </script>
-    <script src="{{ url_for('static', filename='js/site_sync.js') }}?v=1"></script>
-    <script src="{{ url_for('static', filename='js/attack_inspector.js') }}?v=1"></script>
+    <script src="{{ url_for('static', filename='js/theme_switcher.js') }}?v=1"></script>
+    <script src="{{ url_for('static', filename='js/site_sync.js') }}?v=2"></script>
+    <script src="{{ url_for('static', filename='js/attack_inspector.js') }}?v=2"></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

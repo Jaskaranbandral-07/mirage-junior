@@ -151,7 +151,7 @@ protect_flask_app(
             {% for q in site_data.active_quarantines %}
             <span class="badge badge-critical" style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px;">
                 {{ q.ip_address }} ({{ q.threat_score or 100 }} pts)
-                <button onclick="unblockSiteIP('{{ q.ip_address }}')" style="background: none; border: none; color: #fff; cursor: pointer; font-weight: bold;" title="Unblock IP">&times;</button>
+                <button onclick="unblockSiteIP('{{ q.ip_address }}')" style="background: none; border: none; color: currentColor; cursor: pointer; font-weight: bold;" title="Unblock IP">&times;</button>
             </span>
             {% endfor %}
         {% else %}
@@ -275,9 +275,53 @@ function copyShareLink() {
     showSiteToast('Private customer dashboard link copied: ' + SHARE_URL);
 }
 
+function getThemeColors() {
+    const cs = getComputedStyle(document.documentElement);
+    return {
+        cardBg: (cs.getPropertyValue('--card-bg') || '#161b22').trim(),
+        textMain: (cs.getPropertyValue('--text-main') || '#c9d1d9').trim(),
+        textMuted: (cs.getPropertyValue('--text-muted') || '#8b949e').trim(),
+        border: (cs.getPropertyValue('--border') || '#30363d').trim(),
+        cyan: (cs.getPropertyValue('--neon-cyan') || '#00d4ff').trim(),
+        green: (cs.getPropertyValue('--neon-green') || '#00ff41').trim(),
+        yellow: (cs.getPropertyValue('--neon-yellow') || '#ffcc00').trim(),
+        orange: (cs.getPropertyValue('--neon-orange') || '#ff8c00').trim(),
+        red: (cs.getPropertyValue('--neon-red') || '#ff4444').trim(),
+    };
+}
+
+function syncSiteChartsTheme() {
+    const tc = getThemeColors();
+    if (threatChart) {
+        const ds = threatChart.data.datasets[0];
+        ds.backgroundColor = [tc.green, tc.yellow, tc.orange, tc.red];
+        ds.borderColor = tc.cardBg;
+        if (threatChart.options.plugins?.legend?.labels) {
+            threatChart.options.plugins.legend.labels.color = tc.textMain;
+        }
+        threatChart.update('none');
+    }
+    if (mitreChart) {
+        const ds = mitreChart.data.datasets[0];
+        ds.borderColor = tc.cyan;
+        if (mitreChart.options.scales?.x) {
+            mitreChart.options.scales.x.ticks = Object.assign(mitreChart.options.scales.x.ticks || {}, { color: tc.textMuted });
+            mitreChart.options.scales.x.grid = { color: tc.border };
+        }
+        if (mitreChart.options.scales?.y) {
+            mitreChart.options.scales.y.ticks = { color: tc.textMain };
+            mitreChart.options.scales.y.grid = { color: 'transparent' };
+        }
+        mitreChart.update('none');
+    }
+}
+
 function readCachedSnapshot() {
+    if (window.MirageSiteSync && window.MirageSiteSync.readSiteSnapshot) {
+        return window.MirageSiteSync.readSiteSnapshot(SITE_ID);
+    }
     try {
-        const raw = sessionStorage.getItem(SITE_SNAP_KEY);
+        const raw = localStorage.getItem(SITE_SNAP_KEY) || sessionStorage.getItem(SITE_SNAP_KEY);
         return raw ? JSON.parse(raw) : null;
     } catch {
         return null;
@@ -285,10 +329,13 @@ function readCachedSnapshot() {
 }
 
 function saveCachedSnapshot(data) {
+    if (!data || data.error) return;
+    if (window.MirageSiteSync && window.MirageSiteSync.saveSiteSnapshot) {
+        window.MirageSiteSync.saveSiteSnapshot(SITE_ID, data);
+        return;
+    }
     try {
-        if (data && !data.error) {
-            sessionStorage.setItem(SITE_SNAP_KEY, JSON.stringify(data));
-        }
+        localStorage.setItem(SITE_SNAP_KEY, JSON.stringify(data));
     } catch {}
 }
 
@@ -322,7 +369,10 @@ function testAbsorb(kind) {
             saveCachedSnapshot(res.dashboard_data);
             applySiteDashboardData(res.dashboard_data);
         } else {
-            refreshSiteDashboard();
+            refreshSiteDashboard(true);
+        }
+        if (window.MirageSiteSync && window.MirageSiteSync.scheduleBackup) {
+            window.MirageSiteSync.scheduleBackup(150);
         }
     })
     .catch(err => {
@@ -333,26 +383,57 @@ function testAbsorb(kind) {
 
 function clearSiteData() {
     if (!confirm(`Purge all captured logs strictly for ${SITE_DOMAIN}?`)) return;
-    try { sessionStorage.removeItem(SITE_SNAP_KEY); } catch {}
+    if (window.MirageSiteSync && window.MirageSiteSync.clearSiteSnapshot) {
+        window.MirageSiteSync.clearSiteSnapshot(SITE_ID);
+    } else {
+        try { localStorage.removeItem(SITE_SNAP_KEY); sessionStorage.removeItem(SITE_SNAP_KEY); } catch {}
+    }
     fetch(`/api/site/${encodeURIComponent(SITE_ID)}/clear`, { method: 'POST' })
         .then(r => r.json())
         .then(() => {
+            _lastRenderSig = '';
             showSiteToast(`Cleared telemetry for ${SITE_DOMAIN}.`);
+            if (window.MirageSiteSync && window.MirageSiteSync.backupNow) {
+                window.MirageSiteSync.backupNow(true);
+            }
             refreshSiteDashboard(true);
         });
 }
 
 function unblockSiteIP(ip) {
-    fetch('/api/unblock/' + encodeURIComponent(ip), { method: 'POST' })
+    if (window.MirageSiteSync && window.MirageSiteSync.markIpUnblocked) {
+        window.MirageSiteSync.markIpUnblocked(ip, SITE_ID);
+    }
+    fetch('/api/unblock/' + encodeURIComponent(ip) + '?site_id=' + encodeURIComponent(SITE_ID), { method: 'POST' })
         .then(() => {
-            try { sessionStorage.removeItem(SITE_SNAP_KEY); } catch {}
+            _lastRenderSig = '';
             showSiteToast(`Unblocked IP ${ip}.`);
+            if (window.MirageSiteSync && window.MirageSiteSync.backupNow) {
+                window.MirageSiteSync.backupNow(true);
+            }
             refreshSiteDashboard(true);
         });
 }
 
+let _lastRenderSig = '';
+let _refreshInFlight = false;
+let _refreshSeq = 0;
+
 function applySiteDashboardData(data) {
     if (!data || data.error) return;
+    const sig = JSON.stringify({
+        t: data.site?.total_absorbed || data.total_hits || 0,
+        f: data.site?.fake_records_served || 0,
+        u: data.unique_ips || 0,
+        c: data.creds_captured || 0,
+        q: data.ips_quarantined || 0,
+        e: (data.recent_events || []).length,
+        l: data.recent_events?.[0]?.timestamp || '',
+        m: data.mitre_stats || {},
+    });
+    if (sig === _lastRenderSig) return;
+    _lastRenderSig = sig;
+
     const esc = (window.MirageSiteSync && window.MirageSiteSync.escapeHtml) || ((v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
     document.getElementById('sd-absorbed').textContent = data.site?.total_absorbed || data.total_hits || 0;
     document.getElementById('sd-fake').textContent = data.site?.fake_records_served || 0;
@@ -399,28 +480,52 @@ function applySiteDashboardData(data) {
     if (blkDiv) {
         const blks = data.active_quarantines || [];
         blkDiv.innerHTML = blks.length
-            ? blks.map(q => `<span class="badge badge-critical" style="display:inline-flex;align-items:center;gap:8px;padding:6px 12px;">${esc(q.ip_address)} (${Number(q.threat_score || 100)} pts) <button onclick="unblockSiteIP('${esc(q.ip_address)}')" style="background:none;border:none;color:#fff;cursor:pointer;font-weight:bold;" title="Unblock IP">&times;</button></span>`).join('')
+            ? blks.map(q => `<span class="badge badge-critical" style="display:inline-flex;align-items:center;gap:8px;padding:6px 12px;">${esc(q.ip_address)} (${Number(q.threat_score || 100)} pts) <button onclick="unblockSiteIP('${esc(q.ip_address)}')" style="background:none;border:none;color:currentColor;cursor:pointer;font-weight:bold;" title="Unblock IP">&times;</button></span>`).join('')
             : `<span style="color: var(--text-muted); font-size: 0.85rem;">No IPs currently quarantined for ${esc(SITE_DOMAIN)}.</span>`;
     }
 }
 
-function refreshSiteDashboard(forceServer = false) {
-    fetch(`/api/site/${encodeURIComponent(SITE_ID)}/stats?target=${encodeURIComponent(SITE_TARGET_URL)}`)
-        .then(r => r.json())
-        .then(data => {
-            if (data.error) return;
-            const cached = readCachedSnapshot();
-            if (!forceServer && cached && (cached.total_hits || 0) > (data.total_hits || 0) && (data.total_hits || 0) === 0) {
-                applySiteDashboardData(cached);
-                return;
+async function refreshSiteDashboard(forceServer = false) {
+    if (_refreshInFlight && !forceServer) return;
+    _refreshInFlight = true;
+    const seq = ++_refreshSeq;
+    try {
+        const res = await fetch(`/api/site/${encodeURIComponent(SITE_ID)}/stats?target=${encodeURIComponent(SITE_TARGET_URL)}`, { cache: 'no-store' });
+        const data = await res.json();
+        if (seq !== _refreshSeq || !data || data.error) return;
+
+        const cached = readCachedSnapshot();
+        const serverTotal = Number(data.total_hits || 0);
+        const cachedTotal = Number(cached?.total_hits || 0);
+
+        // Protect against stale cold serverless container downgrading persisted state
+        if (!forceServer && cached && cachedTotal > serverTotal && window.MirageSiteSync) {
+            await window.MirageSiteSync.ensureHydrated(true);
+            const retryRes = await fetch(`/api/site/${encodeURIComponent(SITE_ID)}/stats?target=${encodeURIComponent(SITE_TARGET_URL)}`, { cache: 'no-store' });
+            const retryData = await retryRes.json().catch(() => null);
+            if (retryData && !retryData.error && Number(retryData.total_hits || 0) >= serverTotal) {
+                if (Number(retryData.total_hits || 0) > 0 || cachedTotal === 0) {
+                    saveCachedSnapshot(retryData);
+                    applySiteDashboardData(retryData);
+                    return;
+                }
             }
-            saveCachedSnapshot(data);
-            applySiteDashboardData(data);
-        })
-        .catch(() => {});
+            applySiteDashboardData(cached);
+            return;
+        }
+
+        saveCachedSnapshot(data);
+        applySiteDashboardData(data);
+        if (serverTotal > cachedTotal && window.MirageSiteSync && window.MirageSiteSync.scheduleBackup) {
+            window.MirageSiteSync.scheduleBackup(400);
+        }
+    } catch {
+    } finally {
+        _refreshInFlight = false;
+    }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     if (window.MirageSiteSync) {
         window.MirageSiteSync.saveSite({
             site_id: SITE_ID,
@@ -431,30 +536,61 @@ document.addEventListener('DOMContentLoaded', () => {
             dashboard_key: "{{ site.dashboard_key }}",
         });
     }
+
+    const tc = getThemeColors();
     const tCtx = document.getElementById('siteThreatChart');
-    if (tCtx) {
+    if (tCtx && typeof Chart !== 'undefined') {
         threatChart = new Chart(tCtx, {
             type: 'doughnut',
             data: {
                 labels: ['Scanner', 'Suspicious', 'Active', 'Critical'],
-                datasets: [{ data: [0, 0, 0, 0], backgroundColor: ['#00ff41', '#ffcc00', '#ff8c00', '#ff4444'], borderColor: '#161b22', borderWidth: 2 }]
+                datasets: [{ data: [0, 0, 0, 0], backgroundColor: [tc.green, tc.yellow, tc.orange, tc.red], borderColor: tc.cardBg, borderWidth: 2 }]
             },
-            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#c9d1d9' } } } }
+            options: { responsive: true, maintainAspectRatio: false, animation: { duration: 350 }, plugins: { legend: { position: 'bottom', labels: { color: tc.textMain } } } }
         });
     }
     const mCtx = document.getElementById('siteMitreChart');
-    if (mCtx) {
+    if (mCtx && typeof Chart !== 'undefined') {
         mitreChart = new Chart(mCtx, {
             type: 'bar',
             data: {
                 labels: [],
-                datasets: [{ label: 'Absorbed Hits', data: [], backgroundColor: 'rgba(0, 212, 255, 0.65)', borderColor: '#00d4ff', borderWidth: 1, borderRadius: 4, maxBarThickness: 28 }]
+                datasets: [{ label: 'Absorbed Hits', data: [], backgroundColor: 'rgba(0, 212, 255, 0.65)', borderColor: tc.cyan, borderWidth: 1, borderRadius: 4, maxBarThickness: 28 }]
             },
-            options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, suggestedMax: 3, ticks: { precision: 0, stepSize: 1 } }, y: {} } }
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: { duration: 350 },
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { beginAtZero: true, suggestedMax: 3, ticks: { precision: 0, stepSize: 1, color: tc.textMuted }, grid: { color: tc.border } },
+                    y: { ticks: { color: tc.textMain }, grid: { color: 'transparent' } }
+                }
+            }
         });
     }
-    refreshSiteDashboard();
-    setInterval(refreshSiteDashboard, 5000);
+    window.addEventListener('mirage:themechange', syncSiteChartsTheme);
+
+    // Paint cached persisted state instantaneously before server round-trip completes
+    const instantSnap = readCachedSnapshot();
+    const serverInitialHits = Number({{ site_data.total_hits or 0 }});
+    if (instantSnap && Number(instantSnap.total_hits || 0) >= serverInitialHits && Number(instantSnap.total_hits || 0) > 0) {
+        applySiteDashboardData(instantSnap);
+    }
+
+    if (window.MirageSiteSync && window.MirageSiteSync.ensureHydrated) {
+        await window.MirageSiteSync.ensureHydrated();
+    }
+    await refreshSiteDashboard();
+
+    setInterval(() => {
+        if (!document.hidden) refreshSiteDashboard();
+    }, 5000);
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refreshSiteDashboard();
+    });
 });
 </script>
 {% endblock %}

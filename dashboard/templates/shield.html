@@ -173,16 +173,26 @@ function cloneTargetSite() {
 
 function purgeShieldTelemetry() {
     if (!confirm('Clear all captured telemetry and reset Shield counters?')) return;
+    if (window.MirageSiteSync && window.MirageSiteSync.clearAllTelemetry) {
+        window.MirageSiteSync.clearAllTelemetry();
+    }
     fetch('/api/clear-data', { method: 'POST' })
         .then(r => r.json())
         .then(res => {
             showFeedback('🧹 ' + (res.message || 'Telemetry cleared.'));
+            if (window.MirageSiteSync && window.MirageSiteSync.backupNow) {
+                window.MirageSiteSync.backupNow(true);
+            }
             refreshShieldData();
         });
 }
 
+let _shieldRefreshInFlight = false;
+
 function refreshShieldData() {
-    fetch('/api/shield/stats')
+    if (_shieldRefreshInFlight) return;
+    _shieldRefreshInFlight = true;
+    fetch('/api/shield/stats', { cache: 'no-store' })
         .then(r => r.json())
         .then(data => {
             document.getElementById('sh-total').textContent = data.total_requests;
@@ -197,12 +207,22 @@ function refreshShieldData() {
             document.getElementById('shield-target-label').textContent = isCloned ? (data.target_url || 'Active') : 'None (Clone a website to activate)';
             const previewHref = data.clone_status?.domain ? ('/portal/' + encodeURIComponent(data.clone_status.domain)) : '';
             setCloneActionsEnabled(isCloned, previewHref);
-        });
+        })
+        .catch(() => {})
+        .finally(() => { _shieldRefreshInFlight = false; });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+    if (window.MirageSiteSync && window.MirageSiteSync.ensureHydrated) {
+        await window.MirageSiteSync.ensureHydrated();
+    }
     refreshShieldData();
-    setInterval(refreshShieldData, 4000);
+    setInterval(() => {
+        if (!document.hidden) refreshShieldData();
+    }, 4000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refreshShieldData();
+    });
 });
 </script>
 {% endblock %}

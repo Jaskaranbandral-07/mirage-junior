@@ -96,9 +96,23 @@
 <script>
 const SERVER_SITES = {{ sites | tojson }};
 
+let _lastSitesSig = '';
+
+function sitesSignature(sites) {
+    return JSON.stringify((sites || []).map(s => [
+        s.site_id,
+        Number(s.total_absorbed || s.event_count || 0),
+        Number(s.fake_records_served || 0),
+        Number(s.cred_count || 0),
+    ]));
+}
+
 function renderSitesGrid(sites) {
     const grid = document.getElementById('sites-grid');
     if (!grid) return;
+    const sig = sitesSignature(sites);
+    if (sig === _lastSitesSig && grid.children.length > 0) return;
+    _lastSitesSig = sig;
     if (!sites || !sites.length) {
         grid.innerHTML = `<div class="card full-width" style="grid-column: 1 / -1; text-align: center; padding: 36px;">
             <p style="color: var(--text-muted); font-size: 0.95rem;">
@@ -160,16 +174,40 @@ function deleteCustomerSite(siteId, domain) {
     }
     fetch(`/api/site/${encodeURIComponent(siteId)}/delete`, { method: 'POST' })
         .catch(() => {})
-        .finally(() => fetch('/api/sites').then(r => r.json()).then(d => renderSitesGrid(d.sites || [])));
+        .finally(() => fetch('/api/sites', { cache: 'no-store' }).then(r => r.json()).then(d => {
+            _lastSitesSig = '';
+            renderSitesGrid(d.sites || []);
+        }));
+}
+
+async function refreshSitesList() {
+    try {
+        const r = await fetch('/api/sites', { cache: 'no-store' });
+        if (!r.ok) return;
+        const d = await r.json();
+        if (d && Array.isArray(d.sites) && d.sites.length) {
+            renderSitesGrid(d.sites);
+            if (window.MirageSiteSync) window.MirageSiteSync.saveMany(d.sites);
+        }
+    } catch {}
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+    _lastSitesSig = sitesSignature(SERVER_SITES);
     if (window.MirageSiteSync) {
+        // Paint persisted local sites & counters immediately so there is zero empty/0 flash
+        const cached = window.MirageSiteSync.getCachedSites();
+        if (cached && cached.length && (!SERVER_SITES.length || sitesSignature(cached) !== _lastSitesSig)) {
+            renderSitesGrid(cached);
+        }
         const synced = await window.MirageSiteSync.restoreMissingSites(SERVER_SITES);
-        if (synced && synced.length !== SERVER_SITES.length) {
+        if (synced && synced.length) {
             renderSitesGrid(synced);
         }
     }
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refreshSitesList();
+    });
 });
 
 function registerCustomerSite() {

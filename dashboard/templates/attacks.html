@@ -9,22 +9,22 @@
     <a href="/attacks?protocol=ALL{% if search %}&search={{ search }}{% endif %}" 
        class="btn {{ 'btn-primary' if not protocol or protocol == 'ALL' else '' }}" 
        style="padding: 5px 14px; font-size: 0.8rem; border-radius: 20px; text-decoration: none; {{ 'background: var(--card-bg); color: var(--text-muted); border: 1px solid var(--border);' if protocol and protocol != 'ALL' else '' }}">
-       All Absorbed ({{ total_all }})
+       All Absorbed (<span id="atk-cnt-all">{{ total_all }}</span>)
     </a>
     <a href="/attacks?protocol=SHIELD{% if search %}&search={{ search }}{% endif %}" 
        class="btn {{ 'btn-primary' if protocol == 'SHIELD' else '' }}" 
        style="padding: 5px 14px; font-size: 0.8rem; border-radius: 20px; text-decoration: none; {{ 'background: var(--card-bg); color: var(--neon-cyan); border: 1px solid rgba(0,212,255,0.35);' if protocol != 'SHIELD' else '' }}">
-       <i class="fa-solid fa-shield-halved"></i> Shield Absorbed ({{ protocol_counts.get('SHIELD', 0) }})
+       <i class="fa-solid fa-shield-halved"></i> Shield Absorbed (<span id="atk-cnt-shield">{{ protocol_counts.get('SHIELD', 0) }}</span>)
     </a>
     <a href="/attacks?protocol=HONEYTOKEN{% if search %}&search={{ search }}{% endif %}" 
        class="btn {{ 'btn-primary' if protocol == 'HONEYTOKEN' else '' }}" 
        style="padding: 5px 14px; font-size: 0.8rem; border-radius: 20px; text-decoration: none; {{ 'background: var(--card-bg); color: var(--neon-red); border: 1px solid rgba(255,68,68,0.3);' if protocol != 'HONEYTOKEN' else '' }}">
-       <i class="fa-solid fa-biohazard"></i> Clone Traps ({{ protocol_counts.get('HONEYTOKEN', 0) }})
+       <i class="fa-solid fa-biohazard"></i> Clone Traps (<span id="atk-cnt-honeytoken">{{ protocol_counts.get('HONEYTOKEN', 0) }}</span>)
     </a>
     <a href="/attacks?protocol=HTTP{% if search %}&search={{ search }}{% endif %}" 
        class="btn {{ 'btn-primary' if protocol == 'HTTP' else '' }}" 
        style="padding: 5px 14px; font-size: 0.8rem; border-radius: 20px; text-decoration: none; {{ 'background: var(--card-bg); color: var(--neon-green); border: 1px solid rgba(0,255,65,0.3);' if protocol != 'HTTP' else '' }}">
-       <i class="fa-solid fa-globe"></i> Form Traps ({{ protocol_counts.get('HTTP', 0) }})
+       <i class="fa-solid fa-globe"></i> Form Traps (<span id="atk-cnt-http">{{ protocol_counts.get('HTTP', 0) }}</span>)
     </a>
 </div>
 
@@ -43,7 +43,7 @@
         </form>
 
         <div style="display: flex; gap: 10px; align-items: center;">
-            <span style="font-size: 0.85rem; color: var(--text-muted);">
+            <span id="attacks-showing-meta" style="font-size: 0.85rem; color: var(--text-muted);">
                 Showing <strong>{{ ((page - 1) * per_page + 1) if total > 0 else 0 }}-{{ [page * per_page, total] | min }}</strong> of <strong>{{ total }}</strong>
             </span>
             <a href="/api/export/csv" class="btn btn-primary" style="text-decoration: none;">
@@ -67,7 +67,7 @@
                     <th style="text-align: right;">Risk Score</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="attacks-tbody">
                 {% if events %}
                 {% for e in events %}
                 <tr>
@@ -167,11 +167,11 @@
 
     <!-- Enhanced Pagination (10 per page) -->
     <div class="pagination" style="margin-top: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-        <div style="font-size: 0.85rem; color: var(--text-muted);">
+        <div id="attacks-page-meta" style="font-size: 0.85rem; color: var(--text-muted);">
             Page <strong>{{ page }}</strong> of <strong>{{ total_pages }}</strong> ({{ total }} total attacks)
         </div>
         
-        <div style="display: flex; gap: 6px;">
+        <div id="attacks-pager" style="display: flex; gap: 6px;">
             {% if page > 1 %}
             <a href="/attacks?page=1{% if search %}&search={{ search }}{% endif %}{% if protocol %}&protocol={{ protocol }}{% endif %}" class="btn" style="text-decoration: none;">« First</a>
             <a href="/attacks?page={{ page - 1 }}{% if search %}&search={{ search }}{% endif %}{% if protocol %}&protocol={{ protocol }}{% endif %}" class="btn" style="text-decoration: none;">← Prev</a>
@@ -196,13 +196,124 @@
 
 {% block scripts %}
 <script>
+const ATTACK_FILTER_STATE = {
+    page: {{ page or 1 }},
+    search: {{ search | tojson }},
+    protocol: {{ protocol | tojson }},
+};
+let _attacksCache = {{ events | tojson }};
+let _lastAttacksSig = '';
+
 function inspectAttackRow(btn) {
     try {
-        const ev = JSON.parse(btn.dataset.event || '{}');
+        const idx = btn.dataset.index;
+        const ev = idx !== undefined ? (_attacksCache[Number(idx)] || {}) : JSON.parse(btn.dataset.event || '{}');
         if (window.MirageAttackInspector) {
             window.MirageAttackInspector.open(ev);
         }
     } catch {}
 }
+
+function protocolBadgeHtml(proto) {
+    const p = String(proto || 'SHIELD').toUpperCase();
+    if (p === 'SSH') return '<span class="badge" style="background: rgba(0, 180, 216, 0.15); color: #00b4d8; border: 1px solid rgba(0, 180, 216, 0.3);"><i class="fa-solid fa-terminal"></i> SSH</span>';
+    if (p === 'HTTP') return '<span class="badge" style="background: rgba(0, 255, 65, 0.15); color: var(--neon-green); border: 1px solid rgba(0, 255, 65, 0.3);"><i class="fa-solid fa-globe"></i> HTTP</span>';
+    if (p === 'FTP') return '<span class="badge" style="background: rgba(255, 140, 0, 0.15); color: var(--neon-orange); border: 1px solid rgba(255, 140, 0, 0.3);"><i class="fa-solid fa-folder-open"></i> FTP</span>';
+    if (p === 'HONEYTOKEN') return '<span class="badge badge-critical"><i class="fa-solid fa-biohazard"></i> BAIT</span>';
+    if (p === 'SHIELD') return '<span class="badge" style="background: rgba(0, 212, 255, 0.15); color: var(--neon-cyan); border: 1px solid rgba(0, 212, 255, 0.35);"><i class="fa-solid fa-shield-halved"></i> SHIELD</span>';
+    const esc = window.MirageSiteSync ? window.MirageSiteSync.escapeHtml : (v) => String(v || '');
+    return `<span class="badge">${esc(p)}</span>`;
+}
+
+function scoreBadgeHtml(score) {
+    const n = Number(score || 0);
+    if (n >= 76) return `<span class="badge badge-critical">${n} CRITICAL</span>`;
+    if (n >= 51) return `<span class="badge badge-active">${n} ACTIVE</span>`;
+    if (n >= 21) return `<span class="badge badge-suspicious">${n} SUSPICIOUS</span>`;
+    return `<span class="badge badge-scanner">${n} SCANNER</span>`;
+}
+
+function renderAttacksFeed(feed) {
+    if (!feed) return;
+    const events = Array.isArray(feed.events) ? feed.events : [];
+    const sig = JSON.stringify([feed.total, feed.total_all, feed.page, events.length, events[0]?.timestamp || '', events[0]?.event_type || '']);
+    if (sig === _lastAttacksSig) return;
+    _lastAttacksSig = sig;
+    _attacksCache = events;
+
+    const esc = (window.MirageSiteSync && window.MirageSiteSync.escapeHtml) || ((v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
+    const pc = feed.protocol_counts || {};
+    const elAll = document.getElementById('atk-cnt-all');
+    const elSh = document.getElementById('atk-cnt-shield');
+    const elHt = document.getElementById('atk-cnt-honeytoken');
+    const elHttp = document.getElementById('atk-cnt-http');
+    if (elAll) elAll.textContent = Number(feed.total_all || 0);
+    if (elSh) elSh.textContent = Number(pc.SHIELD || 0);
+    if (elHt) elHt.textContent = Number(pc.HONEYTOKEN || 0);
+    if (elHttp) elHttp.textContent = Number(pc.HTTP || 0);
+
+    const startIdx = feed.total > 0 ? ((feed.page - 1) * feed.per_page + 1) : 0;
+    const endIdx = Math.min(feed.page * feed.per_page, feed.total || 0);
+    const showingEl = document.getElementById('attacks-showing-meta');
+    if (showingEl) showingEl.innerHTML = `Showing <strong>${startIdx}-${endIdx}</strong> of <strong>${Number(feed.total || 0)}</strong>`;
+    const pageEl = document.getElementById('attacks-page-meta');
+    if (pageEl) pageEl.innerHTML = `Page <strong>${Number(feed.page || 1)}</strong> of <strong>${Number(feed.total_pages || 1)}</strong> (${Number(feed.total || 0)} total attacks)`;
+
+    const tbody = document.getElementById('attacks-tbody');
+    if (!tbody) return;
+    if (!events.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 40px 20px;"><i class="fa-solid fa-shield-virus" style="font-size: 2rem; margin-bottom: 10px; color: var(--border); display: block;"></i>No attack telemetry events match your criteria.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = events.map((e, idx) => {
+        const ip = esc(e.ip_address || '');
+        const detailsText = e.details ? (typeof e.details === 'string' ? e.details : JSON.stringify(e.details)) : '';
+        return `<tr>
+            <td style="font-size: 0.82rem; color: var(--text-muted); white-space: nowrap;"><i class="fa-regular fa-clock" style="margin-right: 4px;"></i> ${esc(e.timestamp)}</td>
+            <td><a href="/attacker/${encodeURIComponent(e.ip_address || '')}" style="font-family: 'Consolas', monospace; font-weight: 700; color: var(--neon-cyan); text-decoration: none;"><i class="fa-solid fa-crosshairs" style="font-size: 0.75rem; margin-right: 4px;"></i>${ip}</a></td>
+            <td><span style="font-size: 0.85rem; color: var(--text-main);"><i class="fa-solid fa-location-dot" style="color: var(--neon-blue); font-size: 0.75rem; margin-right: 3px;"></i> ${esc(e.country || 'Unknown')}</span></td>
+            <td>${protocolBadgeHtml(e.protocol)}</td>
+            <td>
+                <div style="font-weight: 600; color: var(--text-bright); font-size: 0.88rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <span>${esc(e.event_type)}</span>
+                    <button type="button" data-index="${idx}" onclick="inspectAttackRow(this)" class="btn" style="padding: 2px 8px; font-size: 0.72rem; background: rgba(0,212,255,0.12); color: var(--neon-cyan); border: 1px solid rgba(0,212,255,0.35);">
+                        <i class="fa-solid fa-code"></i> View Method &amp; Code
+                    </button>
+                </div>
+                ${detailsText ? `<div style="font-size: 0.78rem; color: var(--text-muted); max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${esc(detailsText)}">${esc(detailsText)}</div>` : ''}
+            </td>
+            <td style="text-align: center;"><span style="font-weight: 700; color: var(--neon-orange); font-size: 0.88rem;">+${Number(e.threat_pts || 0)}</span></td>
+            <td style="text-align: center;">${e.mitre_id ? `<span class="tag">${esc(e.mitre_id)}</span>` : '<span style="color: var(--text-muted);">-</span>'}</td>
+            <td style="text-align: right;">${scoreBadgeHtml(e.threat_score)}</td>
+        </tr>`;
+    }).join('');
+}
+
+async function refreshAttacksFeed() {
+    try {
+        const qs = new URLSearchParams({
+            page: String(ATTACK_FILTER_STATE.page || 1),
+            search: ATTACK_FILTER_STATE.search || '',
+            protocol: ATTACK_FILTER_STATE.protocol || '',
+        });
+        const res = await fetch('/api/attacks/feed?' + qs.toString(), { cache: 'no-store' });
+        if (!res.ok) return;
+        const feed = await res.json();
+        renderAttacksFeed(feed);
+    } catch {}
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+    if (window.MirageSiteSync && window.MirageSiteSync.ensureHydrated) {
+        const h = await window.MirageSiteSync.ensureHydrated();
+        if (h.restored || _attacksCache.length === 0) {
+            await refreshAttacksFeed();
+        }
+    }
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refreshAttacksFeed();
+    });
+});
 </script>
 {% endblock %}

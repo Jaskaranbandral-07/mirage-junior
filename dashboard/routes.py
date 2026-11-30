@@ -101,61 +101,97 @@ def sites_hub():
                            is_vercel=bool(os.getenv('VERCEL')))
 
 
-@dashboard_bp.route('/attacks')
-def attacks():
-    """Full attack log page with pagination, search, and protocol filtering."""
+def _no_store_json(payload: dict, status: int = 200):
+    """Return JSON response with Cache-Control: no-store to prevent stale polling caches."""
+    resp = jsonify(payload)
+    resp.status_code = status
+    resp.headers['Cache-Control'] = 'no-store, max-age=0'
+    return resp
+
+
+def _query_attacks_feed(page: int = 1, per_page: int = 10, search: str = '', protocol: str = '') -> dict:
+    """Shared parameterized query builder for /attacks SSR and /api/attacks/feed."""
     db = get_db()
-    page = request.args.get('page', 1, type=int)
-    per_page = 10
-    offset = (page - 1) * per_page
-    search = request.args.get('search', '').strip()
-    protocol = request.args.get('protocol', '').strip().upper()
+    safe_page = max(1, int(page or 1))
+    offset = (safe_page - 1) * per_page
+    clean_search = (search or '').strip()
+    clean_proto = (protocol or '').strip().upper()
 
     query_parts = []
     params = []
-
-    if search:
+    if clean_search:
         query_parts.append("(e.ip_address LIKE ? OR e.event_type LIKE ? OR e.mitre_id LIKE ? OR a.country LIKE ? OR e.details LIKE ?)")
-        wildcard = f'%{search}%'
+        wildcard = f'%{clean_search}%'
         params.extend([wildcard, wildcard, wildcard, wildcard, wildcard])
-
-    if protocol and protocol != 'ALL':
+    if clean_proto and clean_proto != 'ALL':
         query_parts.append("e.protocol = ?")
-        params.append(protocol)
+        params.append(clean_proto)
 
     where_clause = f"WHERE {' AND '.join(query_parts)}" if query_parts else ""
+    total = db.execute(
+        f"SELECT COUNT(*) FROM events e LEFT JOIN attackers a ON e.ip_address = a.ip_address {where_clause}",
+        params,
+    ).fetchone()[0]
 
-    # Count matching
-    count_sql = f"""SELECT COUNT(*) FROM events e 
-                   LEFT JOIN attackers a ON e.ip_address = a.ip_address 
-                   {where_clause}"""
-    total = db.execute(count_sql, params).fetchone()[0]
-
-    # Fetch 10 records per page
-    fetch_sql = f"""SELECT e.*, a.country, a.city, a.classification, a.threat_score FROM events e 
-                   LEFT JOIN attackers a ON e.ip_address = a.ip_address 
-                   {where_clause}
-                   ORDER BY e.timestamp DESC LIMIT ? OFFSET ?"""
-    events = [dict(r) for r in db.execute(fetch_sql, params + [per_page, offset]).fetchall()]
-
+    events = [
+        dict(r)
+        for r in db.execute(
+            f"""SELECT e.*, a.country, a.city, a.classification, a.threat_score FROM events e
+                LEFT JOIN attackers a ON e.ip_address = a.ip_address
+                {where_clause}
+                ORDER BY e.timestamp DESC, e.id DESC LIMIT ? OFFSET ?""",
+            params + [per_page, offset],
+        ).fetchall()
+    ]
     total_pages = max(1, (total + per_page - 1) // per_page)
-
-    # Protocol breakdown counts for filter chips
     counts_raw = db.execute("SELECT protocol, COUNT(*) as c FROM events GROUP BY protocol").fetchall()
     protocol_counts = {r['protocol']: r['c'] for r in counts_raw if r['protocol']}
     total_all = db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
-
     db.close()
-    return render_template('attacks.html',
-                           events=events,
-                           page=page,
-                           per_page=per_page,
-                           total_pages=total_pages,
-                           search=search,
-                           protocol=protocol,
-                           total=total,
-                           total_all=total_all,
-                           protocol_counts=protocol_counts)
+
+    return {
+        'events': events,
+        'page': safe_page,
+        'per_page': per_page,
+        'total_pages': total_pages,
+        'search': clean_search,
+        'protocol': clean_proto,
+        'total': total,
+        'total_all': total_all,
+        'protocol_counts': protocol_counts,
+    }
+
+
+def _query_quarantine_feed() -> dict:
+    """Shared query helper for /quarantine SSR and /api/quarantine/feed."""
+    db = get_db()
+    active = [dict(r) for r in db.execute(
+        "SELECT * FROM quarantine_log WHERE is_active = 1 ORDER BY blocked_at DESC, id DESC"
+    ).fetchall()]
+    history = [dict(r) for r in db.execute(
+        "SELECT * FROM quarantine_log WHERE is_active = 0 ORDER BY blocked_at DESC, id DESC LIMIT 50"
+    ).fetchall()]
+    total_blocked = db.execute("SELECT COUNT(*) FROM quarantine_log").fetchone()[0]
+    currently_active = db.execute("SELECT COUNT(DISTINCT ip_address) FROM quarantine_log WHERE is_active = 1").fetchone()[0]
+    db.close()
+    return {
+        'active': active,
+        'history': history,
+        'total_blocked': total_blocked,
+        'currently_active': currently_active,
+    }
+
+
+@dashboard_bp.route('/attacks')
+def attacks():
+    """Full attack log page with pagination, search, and protocol filtering."""
+    feed = _query_attacks_feed(
+        page=request.args.get('page', 1, type=int),
+        per_page=10,
+        search=request.args.get('search', ''),
+        protocol=request.args.get('protocol', ''),
+    )
+    return render_template('attacks.html', **feed)
 
 
 
@@ -200,18 +236,7 @@ def attacker(ip):
 @dashboard_bp.route('/quarantine')
 def quarantine():
     """Quarantine management page."""
-    db = get_db()
-    active = [dict(r) for r in db.execute(
-        "SELECT * FROM quarantine_log WHERE is_active = 1 ORDER BY blocked_at DESC"
-    ).fetchall()]
-    history = [dict(r) for r in db.execute(
-        "SELECT * FROM quarantine_log WHERE is_active = 0 ORDER BY blocked_at DESC LIMIT 50"
-    ).fetchall()]
-    total_blocked = db.execute("SELECT COUNT(*) FROM quarantine_log").fetchone()[0]
-    currently_active = db.execute("SELECT COUNT(DISTINCT ip_address) FROM quarantine_log WHERE is_active = 1").fetchone()[0]
-    db.close()
-    return render_template('quarantine.html', active=active, history=history,
-                           total_blocked=total_blocked, currently_active=currently_active)
+    return render_template('quarantine.html', **_query_quarantine_feed())
 
 
 @dashboard_bp.route('/settings', methods=['GET', 'POST'])
@@ -593,7 +618,50 @@ def api_export_csv():
 def api_sites_list():
     """List all registered customer websites with live per-site counters."""
     db_mgr = DatabaseManager()
-    return jsonify({'sites': db_mgr.list_sites()})
+    return _no_store_json({'sites': db_mgr.list_sites()})
+
+
+@dashboard_bp.route('/api/state/export')
+def api_state_export():
+    """Export full persistent state snapshot so browsers survive restarts & cold lambdas."""
+    db_mgr = DatabaseManager()
+    return _no_store_json({'success': True, 'state': db_mgr.export_full_state()})
+
+
+@dashboard_bp.route('/api/state/restore', methods=['POST'])
+def api_state_restore():
+    """Idempotently restore persisted telemetry & workspaces across cold starts or restarts."""
+    payload = request.get_json(silent=True) or {}
+    state = payload.get('state') if isinstance(payload.get('state'), dict) else payload
+    if not isinstance(state, dict):
+        return _no_store_json({'success': False, 'error': 'Invalid state payload'}, 400)
+
+    db_mgr = DatabaseManager()
+    summary = db_mgr.restore_full_state(state)
+    return _no_store_json({
+        'success': True,
+        'summary': summary,
+        'state': db_mgr.export_full_state(),
+        'sites': db_mgr.list_sites(),
+    })
+
+
+@dashboard_bp.route('/api/attacks/feed')
+def api_attacks_feed():
+    """JSON feed for /attacks client hydration & zero-reload refreshes."""
+    feed = _query_attacks_feed(
+        page=request.args.get('page', 1, type=int),
+        per_page=10,
+        search=request.args.get('search', ''),
+        protocol=request.args.get('protocol', ''),
+    )
+    return _no_store_json(feed)
+
+
+@dashboard_bp.route('/api/quarantine/feed')
+def api_quarantine_feed():
+    """JSON feed for /quarantine client hydration & zero-reload refreshes."""
+    return _no_store_json(_query_quarantine_feed())
 
 
 @dashboard_bp.route('/api/sites/restore', methods=['POST'])
@@ -666,7 +734,7 @@ def api_site_stats(site_id):
     data['site'] = site
     data['shield_live'] = shield.analyzer.get_recent_analysis(limit=20, site_id=site_id)
     data['shield_creds'] = shield.injector.get_captured_credentials(site_id=site_id)
-    return jsonify(data)
+    return _no_store_json(data)
 
 
 @dashboard_bp.route('/api/site/<site_id>/test-absorb', methods=['POST'])
