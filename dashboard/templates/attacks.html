@@ -307,6 +307,63 @@ function renderAttacksFeed(feed) {
     }).join('');
 }
 
+let _attacksRestoredOnce = false;
+
+function buildFeedFromLocalState() {
+    if (!window.MirageSiteSync || !window.MirageSiteSync.readFullState) return null;
+    const st = window.MirageSiteSync.readFullState() || {};
+    const allEvs = Array.isArray(st.events) ? st.events.slice() : [];
+    if (!allEvs.length) return null;
+
+    const scoreMap = {};
+    (st.site_attackers || []).forEach((sa) => {
+        scoreMap[`${sa.site_id || ''}::${sa.ip_address || ''}`] = Number(sa.threat_score || 0);
+    });
+    (st.attackers || []).forEach((a) => {
+        if (scoreMap[`::${a.ip_address || ''}`] === undefined) {
+            scoreMap[`::${a.ip_address || ''}`] = Number(a.threat_score || 0);
+        }
+    });
+
+    const enriched = allEvs.reverse().map((ev) => {
+        const sKey = `${ev.site_id || ''}::${ev.ip_address || ''}`;
+        const gKey = `::${ev.ip_address || ''}`;
+        const sc = Number(ev.threat_score || scoreMap[sKey] || scoreMap[gKey] || ev.threat_pts || 0);
+        return Object.assign({}, ev, { threat_score: sc });
+    });
+
+    const counts = { SHIELD: 0, HONEYTOKEN: 0, HTTP: 0 };
+    enriched.forEach((e) => {
+        const p = String(e.protocol || 'SHIELD').toUpperCase();
+        counts[p] = (counts[p] || 0) + 1;
+    });
+
+    const qProto = String(ATTACK_FILTER_STATE.protocol || '').toUpperCase();
+    const qSearch = String(ATTACK_FILTER_STATE.search || '').trim().toLowerCase();
+    const filtered = enriched.filter((e) => {
+        if (qProto && qProto !== 'ALL' && String(e.protocol || '').toUpperCase() !== qProto) return false;
+        if (qSearch) {
+            const hay = `${e.ip_address || ''} ${e.event_type || ''} ${e.country || ''} ${e.mitre_id || ''} ${JSON.stringify(e.details || '')}`.toLowerCase();
+            if (!hay.includes(qSearch)) return false;
+        }
+        return true;
+    });
+
+    const perPage = 25;
+    const curPage = Math.max(1, Number(ATTACK_FILTER_STATE.page || 1));
+    const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+    const slice = filtered.slice((curPage - 1) * perPage, curPage * perPage);
+    return {
+        total: filtered.length,
+        total_all: enriched.length,
+        page: Math.min(curPage, totalPages),
+        per_page: perPage,
+        total_pages: totalPages,
+        protocol_counts: counts,
+        events: slice,
+    };
+}
+
 async function refreshAttacksFeed() {
     try {
         const qs = new URLSearchParams({
@@ -317,6 +374,22 @@ async function refreshAttacksFeed() {
         const res = await fetch('/api/attacks/feed?' + qs.toString(), { cache: 'no-store' });
         if (!res.ok) return;
         const feed = await res.json();
+        if ((!feed.events || !feed.events.length) && window.MirageSiteSync && window.MirageSiteSync.readFullState) {
+            const localFeed = buildFeedFromLocalState();
+            if (localFeed && localFeed.events.length) {
+                renderAttacksFeed(localFeed);
+                if (!_attacksRestoredOnce) {
+                    _attacksRestoredOnce = true;
+                    fetch('/api/state/restore', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ state: window.MirageSiteSync.readFullState() }),
+                        cache: 'no-store',
+                    }).catch(() => {});
+                }
+                return;
+            }
+        }
         renderAttacksFeed(feed);
     } catch {}
 }

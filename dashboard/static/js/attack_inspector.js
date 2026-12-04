@@ -6,9 +6,9 @@
             deceptionFn: 'SyntheticDeceptionEngine._fake_sqli_dump(domain, ip)',
             explanation: [
                 'Intercepted at the WSGI Shield layer BEFORE the customer application route or SQL database could run.',
-                'inspect_request_payload() scanned path, query string, and POST body and matched SQL injection tautology/UNION patterns (+50 detector / +25 risk points).',
+                'inspect_request_payload() scanned path, query string, and POST body and matched SQL injection tautology/UNION patterns (+50 detector / +{pts} risk points).',
                 'SyntheticDeceptionEngine._fake_sqli_dump() built realistic PostgreSQL decoy rows with fake emails (@corp-sandbox.invalid) and invalid $2b$12$DECOY... hashes.',
-                'ScoringEngine incremented the attacker IP profile toward auto-quarantine (25+ pts) and pushed telemetry strictly to this site workspace.'
+                'ScoringEngine updated the attacker IP score to {score}/100 against auto-quarantine (25+ pts) and pushed telemetry strictly to this site workspace.'
             ],
             code: `# 1. Interception BEFORE real backend executes (mirage_shield/sdk/python_shield.py)
 decision, score, attack_types = inspect_request_payload(path, method, ua, qs, body_text)
@@ -38,7 +38,7 @@ if score >= 25:
                 'Shield intercepted path-traversal sequence before filesystem or static file handlers ran.',
                 'Signature scanner detected ../ and sensitive OS file targets (/etc/passwd or win.ini).',
                 'Returned a harmless synthetic Linux passwd snippet pointing attackers toward fake internal backup paths.',
-                'Logged MITRE T1083 telemetry and updated attacker score for auto-quarantine.'
+                'Assigned +{pts} risk points (cumulative score: {score}/100, MITRE T1083) and logged traversal telemetry.'
             ],
             code: `# Path Traversal Signature Match & Fake File Response
 if any(s in combined_up for s in ("../", "..\\\\", "/ETC/PASSWD", "WIN.INI")):
@@ -60,7 +60,7 @@ def _fake_traversal_response(self, path: str):
             explanation: [
                 'WSGI/Proxy Shield blocked command injection tokens before any subprocess or handler executed.',
                 'Returned plausible sandboxed Linux shell identity strings (uid=1001(deploy)) to keep attackers trapped.',
-                'Assigned 25 threat points (MITRE T1059) triggering immediate quarantine at the 25-pt threshold.'
+                'Assigned +{pts} threat points (cumulative score: {score}/100, MITRE T1059) triggering immediate quarantine at the 25-pt threshold.'
             ],
             code: `# Command Injection Signature Check & Decoy Linux Output
 if any(s in combined_up for s in ("; CAT ", "| WHOAMI", "&& WHOAMI", "$(WHOAMI)", "/BIN/SH")):
@@ -81,7 +81,7 @@ def _fake_rce_response(self, domain: str):
             explanation: [
                 'Intercepted unauthorized or hostile login attempt on trapped admin/SSO portal endpoint.',
                 'Captured attacker username & password payload into the site-isolated credentials table for analyst visibility.',
-                'Served deceptive invalid/replica response without exposing real authentication logic, and quarantined IP at >= 25 pts.'
+                'Served deceptive invalid/replica response without exposing real authentication logic, assigning +{pts} risk points (score: {score}/100).'
             ],
             code: `# Credential Capture & Portal Trap Logging (dashboard/routes.py / mirage_shield/honeypot_injector.py)
 captured_user, captured_pass = _extract_post_credentials(body_text)
@@ -102,7 +102,7 @@ ScoringEngine().calculate_threat_score(ip, site_id=site_id)  # Blocks IP at >= 2
             explanation: [
                 'Detected targeted reconnaissance against secret/config paths or automated API scraping endpoints.',
                 'Instead of 404 or real customer records, returned fake sandbox tokens (sk_decoy_invalid_...) and canary .env keys.',
-                'Incremented fake_records_served counter and evaluated attacker IP risk against 25-pt quarantine threshold.'
+                'Incremented fake_records_served counter and assigned +{pts} risk points (cumulative score: {score}/100 against 25-pt threshold).'
             ],
             code: `# Secret Recon & Synthetic API Bait (mirage_shield/synthetic_deception.py)
 if any(tp in path_low for tp in ("/.env", "/.git", "/wp-login.php", "/api/config", "/backup.sql")):
@@ -218,6 +218,7 @@ def _fake_env_response(self, domain: str):
         const details = parseDetails(ev.details);
         const profile = METHOD_PROFILES[ev.event_type] || METHOD_PROFILES.targeted_recon;
         const score = Number(ev.threat_score || ev.threat_pts || 0);
+        const pts = Number(ev.threat_pts || ev.threat_score || 0);
         const methodUsed = details.method || 'GET';
         const targetPath = details.path || '/';
         const sourceLayer = details.source || 'shield_middleware';
@@ -236,12 +237,17 @@ def _fake_env_response(self, domain: str):
             <span class="aim-pill">${esc(methodUsed)} ${esc(targetPath)}</span>
         `;
 
-        const stepsHtml = profile.explanation.map((line, i) => `
+        const stepsHtml = profile.explanation.map((line, i) => {
+            const text = String(line || '')
+                .replace(/\{pts\}/g, String(pts))
+                .replace(/\{score\}/g, String(score));
+            return `
             <div class="aim-step-row">
                 <span class="aim-step-num">${i + 1}</span>
-                <div class="aim-step-text">${esc(line)}</div>
+                <div class="aim-step-text">${esc(text)}</div>
             </div>
-        `).join('');
+        `;
+        }).join('');
 
         overlay.querySelector('#aim-panel-flow').innerHTML = `
             <div class="aim-meta-grid">
