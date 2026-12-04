@@ -222,7 +222,10 @@ def _fake_env_response(self, domain: str):
         const targetPath = details.path || '/';
         const sourceLayer = details.source || 'shield_middleware';
         const defenseFn = details.defense_method || profile.deceptionFn;
-        const fakeCount = details.fake_records_served ?? 'decoy';
+        const rawFake = details.fake_records_served;
+        const fakeText = (rawFake !== undefined && rawFake !== null && rawFake !== '')
+            ? `${rawFake} decoy records`
+            : 'Synthetic Decoy Payload';
 
         overlay.querySelector('#aim-title').textContent = profile.title;
         overlay.querySelector('#aim-badges').innerHTML = `
@@ -252,7 +255,7 @@ def _fake_env_response(self, domain: str):
                 </div>
                 <div class="aim-meta-card">
                     <div class="aim-meta-label">Fake Data Served</div>
-                    <div class="aim-meta-value aim-meta-yellow">${esc(fakeCount)} decoy records</div>
+                    <div class="aim-meta-value aim-meta-yellow">${esc(fakeText)}</div>
                 </div>
             </div>
             ${stepsHtml}

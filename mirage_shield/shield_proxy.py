@@ -465,18 +465,19 @@ class ShieldProxy:
         """Log Shield detections to MIRAGE Shield's database and quarantine manager."""
         site_id = site_id or self.active_site_id or "global"
         attack_types = breakdown.get("attack_types") or []
-        if "sql_injection" in attack_types:
-            event_type, mitre_id, pts = "sql_injection", "T1190", 20
+        if "command_injection" in attack_types:
+            event_type, mitre_id, base_pts = "shell_command", "T1059", 80
+        elif "sql_injection" in attack_types:
+            event_type, mitre_id, base_pts = "sql_injection", "T1190", 65
         elif "directory_traversal" in attack_types:
-            event_type, mitre_id, pts = "directory_traversal", "T1083", 15
-        elif "command_injection" in attack_types:
-            event_type, mitre_id, pts = "shell_command", "T1059", 20
+            event_type, mitre_id, base_pts = "directory_traversal", "T1083", 55
         elif "xss_probe" in attack_types:
-            event_type, mitre_id, pts = "targeted_recon", "T1190", 15
+            event_type, mitre_id, base_pts = "targeted_recon", "T1190", 50
         elif breakdown.get("suspicious_path", 0) >= 40:
-            event_type, mitre_id, pts = "targeted_recon", "T1552.001", 20
+            event_type, mitre_id, base_pts = "targeted_recon", "T1552.001", 35
         else:
-            event_type, mitre_id, pts = "lateral_scan", "T1046", 15
+            event_type, mitre_id, base_pts = "lateral_scan", "T1046", 30
+        pts = max(base_pts, min(100, int(score or 0)))
 
         if self.db_manager:
             try:

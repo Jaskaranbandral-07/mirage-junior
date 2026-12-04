@@ -322,6 +322,14 @@ async function refreshAttacksFeed() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+    const inspectParam = new URLSearchParams(window.location.search).get('inspect');
+    const tryAutoInspect = () => {
+        if (inspectParam === null || !window.MirageAttackInspector) return;
+        const idx = Number(inspectParam);
+        if (!Number.isNaN(idx) && _attacksCache[idx]) {
+            window.MirageAttackInspector.open(_attacksCache[idx]);
+        }
+    };
     const tasks = [refreshAttacksFeed()];
     if (window.MirageSiteSync && window.MirageSiteSync.ensureHydrated) {
         tasks.push(window.MirageSiteSync.ensureHydrated());
@@ -330,6 +338,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (h && h.restored) {
         await refreshAttacksFeed();
     }
+    tryAutoInspect();
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) refreshAttacksFeed();
     });

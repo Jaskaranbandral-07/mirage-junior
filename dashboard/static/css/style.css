@@ -79,6 +79,11 @@ html.theme-transitioning header {
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+html {
+    overflow-x: hidden;
+    max-width: 100%;
+}
+
 body {
     background-color: var(--bg-dark);
     color: var(--text-main);
@@ -162,14 +167,14 @@ body {
     margin-right: 6px;
 }
 
-nav {
+.sidebar nav {
     display: flex;
     flex-direction: column;
     padding: 12px 0;
     flex: 1;
 }
 
-nav a {
+.sidebar nav a {
     color: var(--text-muted);
     text-decoration: none;
     padding: 14px 24px;
@@ -181,13 +186,13 @@ nav a {
     border-left: 3px solid transparent;
 }
 
-nav a:hover, nav a.active {
+.sidebar nav a:hover, .sidebar nav a.active {
     color: var(--text-bright);
     background: rgba(48, 54, 61, 0.6);
     border-left-color: var(--neon-green);
 }
 
-nav a i {
+.sidebar nav a i {
     width: 20px;
     text-align: center;
     font-size: 1rem;
@@ -855,8 +860,8 @@ footer {
     .logo { padding: 14px 8px; }
     .sidebar-logo-img { width: 42px; height: 42px; border-radius: 10px; margin-bottom: 6px; }
     .logo h2 { font-size: 0.78rem; }
-    .logo h2 span, .sys-badge, .sidebar-footer, nav a span { display: none; }
-    nav a { justify-content: center; padding: 14px 0; }
+    .logo h2 span, .sys-badge, .sidebar-footer, .sidebar nav a span { display: none; }
+    .sidebar nav a { justify-content: center; padding: 14px 0; }
     .stats-grid { grid-template-columns: repeat(2, 1fr); }
     .charts-grid, .tables-grid { grid-template-columns: 1fr; }
 }
@@ -1106,6 +1111,7 @@ footer {
     /* Futuristic Floating Cyber Bottom Navigation Dock */
     .mobile-bottom-nav {
         display: flex;
+        flex-direction: row;
         position: fixed;
         bottom: 0;
         left: 0;
@@ -1130,13 +1136,28 @@ footer {
         color: var(--text-muted);
         text-decoration: none;
         flex: 1;
+        min-width: 0;
         height: 100%;
+        padding: 4px 2px;
+        border-left: none;
+        background: transparent;
         font-size: 0.68rem;
         font-weight: 600;
         gap: 3px;
         position: relative;
         transition: all 0.2s ease;
         border-radius: 8px;
+    }
+
+    .bottom-nav-item span {
+        display: inline-block;
+        line-height: 1.1;
+    }
+
+    .bottom-nav-item.active,
+    .bottom-nav-item:hover {
+        background: transparent;
+        border-left: none;
     }
 
     .bottom-nav-item:active {
@@ -1839,8 +1860,8 @@ footer {
     border-color: rgba(14, 116, 144, 0.35);
 }
 
-:root[data-theme="light"] nav a:hover,
-:root[data-theme="light"] nav a.active {
+:root[data-theme="light"] .sidebar nav a:hover,
+:root[data-theme="light"] .sidebar nav a.active {
     color: #0f172a;
     background: rgba(14, 116, 144, 0.1);
     border-left-color: var(--neon-cyan);

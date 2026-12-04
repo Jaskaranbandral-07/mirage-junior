@@ -176,7 +176,9 @@ protect_flask_app(
                     <td><a href="/attacker/{{ e.ip_address }}" style="color: var(--neon-cyan);">{{ e.ip_address }}</a></td>
                     <td>{{ e.event_type }}</td>
                     <td><code>{{ e.mitre_id or '-' }}</code></td>
-                    <td><span class="badge {{ 'badge-critical' if e.classification == 'CRITICAL' else 'badge-suspicious' }}">{{ e.threat_score or e.threat_pts }}</span></td>
+                    {% set ev_score = e.threat_score or e.threat_pts or 0 %}
+                    {% set ev_cls = 'badge-critical' if ev_score >= 76 or e.classification == 'CRITICAL' else ('badge-active' if ev_score >= 51 or e.classification == 'ACTIVE_THREAT' else ('badge-suspicious' if ev_score >= 21 or e.classification == 'SUSPICIOUS' else 'badge-scanner')) %}
+                    <td><span class="badge {{ ev_cls }}">{{ ev_score }}</span></td>
                     <td>
                         <button onclick="inspectSiteEvent({{ loop.index0 }})" class="btn" style="padding: 3px 9px; font-size: 0.74rem; background: rgba(0,212,255,0.12); color: var(--neon-cyan); border: 1px solid rgba(0,212,255,0.35);">
                             <i class="fa-solid fa-code"></i> Inspect
@@ -433,6 +435,8 @@ function applySiteDashboardData(data) {
         q: data.ips_quarantined || 0,
         e: (data.recent_events || []).length,
         l: data.recent_events?.[0]?.timestamp || '',
+        ts: data.recent_events?.[0]?.threat_score || 0,
+        td: data.threat_distribution || {},
         m: data.mitre_stats || {},
     });
     if (sig === _lastRenderSig) return;
@@ -461,9 +465,13 @@ function applySiteDashboardData(data) {
         window._sdEventsCache = data.recent_events.slice(0, 15);
         evBody.innerHTML = window._sdEventsCache.map((e, idx) => {
             const t = esc((e.timestamp || '').slice(11, 19) || e.timestamp);
-            const cls = e.classification === 'CRITICAL' ? 'badge-critical' : 'badge-suspicious';
+            const evScore = Number(e.threat_score || e.threat_pts || 0);
+            const cls = (evScore >= 76 || e.classification === 'CRITICAL') ? 'badge-critical'
+                : (evScore >= 51 || e.classification === 'ACTIVE_THREAT') ? 'badge-active'
+                : (evScore >= 21 || e.classification === 'SUSPICIOUS') ? 'badge-suspicious'
+                : 'badge-scanner';
             const ip = esc(e.ip_address);
-            return `<tr><td>${t}</td><td><a href="/attacker/${encodeURIComponent(e.ip_address || '')}" style="color:var(--neon-cyan);">${ip}</a></td><td>${esc(e.event_type)}</td><td><code>${esc(e.mitre_id || '-')}</code></td><td><span class="badge ${cls}">${Number(e.threat_score || e.threat_pts || 0)}</span></td><td><button onclick="inspectSiteEvent(${idx})" class="btn" style="padding:3px 9px;font-size:0.74rem;background:rgba(0,212,255,0.12);color:var(--neon-cyan);border:1px solid rgba(0,212,255,0.35);"><i class="fa-solid fa-code"></i> Inspect</button></td></tr>`;
+            return `<tr><td>${t}</td><td><a href="/attacker/${encodeURIComponent(e.ip_address || '')}" style="color:var(--neon-cyan);">${ip}</a></td><td>${esc(e.event_type)}</td><td><code>${esc(e.mitre_id || '-')}</code></td><td><span class="badge ${cls}">${evScore}</span></td><td><button onclick="inspectSiteEvent(${idx})" class="btn" style="padding:3px 9px;font-size:0.74rem;background:rgba(0,212,255,0.12);color:var(--neon-cyan);border:1px solid rgba(0,212,255,0.35);"><i class="fa-solid fa-code"></i> Inspect</button></td></tr>`;
         }).join('');
     } else {
         window._sdEventsCache = [];

@@ -765,13 +765,14 @@ def api_site_test_absorb(site_id):
     ip = get_real_client_ip()
 
     kind_map = {
-        'sqli': ("/api/users?id=1' OR '1'='1--", ['sql_injection'], 'sql_injection', 'T1190', 25, 'GET', 'SyntheticDeceptionEngine._fake_sqli_dump'),
-        'api_scrape': ('/api/v1/customers', ['targeted_recon'], 'targeted_recon', 'T1087', 25, 'GET', 'SyntheticDeceptionEngine._fake_api_records'),
-        'rce': ('/cmd?exec=whoami', ['command_injection'], 'shell_command', 'T1059', 25, 'GET', 'SyntheticDeceptionEngine._fake_rce_response'),
-        'traversal': ('/download?file=../../../../etc/passwd', ['directory_traversal'], 'directory_traversal', 'T1083', 25, 'GET', 'SyntheticDeceptionEngine._fake_traversal_response'),
-        'cred_trap': ('/admin/login', ['targeted_recon', 'sql_injection'], 'credential_harvest', 'T1078', 25, 'POST', 'HoneypotInjector.serve_trap'),
+        'sqli': ("/api/users?id=1' OR '1'='1--", ['sql_injection'], 'sql_injection', 'T1190', 65, 'GET', 'SyntheticDeceptionEngine._fake_sqli_dump'),
+        'api_scrape': ('/api/v1/customers', ['targeted_recon'], 'targeted_recon', 'T1087', 30, 'GET', 'SyntheticDeceptionEngine._fake_api_records'),
+        'rce': ('/cmd?exec=whoami', ['command_injection'], 'shell_command', 'T1059', 85, 'GET', 'SyntheticDeceptionEngine._fake_rce_response'),
+        'traversal': ('/download?file=../../../../etc/passwd', ['directory_traversal'], 'directory_traversal', 'T1083', 55, 'GET', 'SyntheticDeceptionEngine._fake_traversal_response'),
+        'cred_trap': ('/admin/login', ['targeted_recon', 'sql_injection'], 'credential_harvest', 'T1078', 75, 'POST', 'HoneypotInjector.serve_trap'),
     }
     path, atk_types, ev_type, mitre_id, pts, method, defense_method = kind_map.get(attack_kind, kind_map['sqli'])
+    _hydrate_from_cloud(db_mgr)
 
     body_str, content_type, status_code, fake_count = shield.deception.generate_response(
         path=path, attack_types=atk_types, ip=ip, domain=site['domain']
@@ -885,16 +886,17 @@ def api_ingest_backend_attack():
     source = payload.get('source') or 'backend_sdk'
     user_agent = (payload.get('user_agent') or '')[:160]
 
-    if 'sql_injection' in attack_types:
-        ev_type, mitre_id, pts = 'sql_injection', 'T1190', 25
+    if 'command_injection' in attack_types:
+        ev_type, mitre_id, base_pts = 'shell_command', 'T1059', 85
+    elif 'sql_injection' in attack_types:
+        ev_type, mitre_id, base_pts = 'sql_injection', 'T1190', 65
     elif 'directory_traversal' in attack_types:
-        ev_type, mitre_id, pts = 'directory_traversal', 'T1083', 25
-    elif 'command_injection' in attack_types:
-        ev_type, mitre_id, pts = 'shell_command', 'T1059', 25
+        ev_type, mitre_id, base_pts = 'directory_traversal', 'T1083', 55
     elif 'xss_probe' in attack_types:
-        ev_type, mitre_id, pts = 'targeted_recon', 'T1190', 25
+        ev_type, mitre_id, base_pts = 'targeted_recon', 'T1190', 50
     else:
-        ev_type, mitre_id, pts = 'targeted_recon', 'T1552.001', 25
+        ev_type, mitre_id, base_pts = 'targeted_recon', 'T1552.001', 30
+    pts = max(base_pts, min(100, score))
 
     defense_method = (
         'SilentBackendWAF -> SyntheticDeceptionEngine.generate_response'

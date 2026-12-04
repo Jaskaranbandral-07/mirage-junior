@@ -903,6 +903,33 @@ def test_responsive_mobile_modal_and_sync_assets(isolated_shield):
         assert marker in sync_js
 
 
+def test_graded_risk_scores_escape_25_ceiling(isolated_shield):
+    """Verify distinct attack severities scale realistically across SUSPICIOUS, ACTIVE_THREAT, and CRITICAL."""
+    from dashboard.app import create_app
+    from mirage_shield import shield_proxy
+
+    shield, _ = isolated_shield
+    shield_proxy._shared_shield_instance = shield
+    client = create_app().test_client()
+
+    reg = client.post("/api/sites/register", json={"target_url": "https://graded-score.io"}).get_json()
+    sid = reg["site_id"]
+
+    # Low recon (30 -> SUSPICIOUS), SQLi (65 -> ACTIVE_THREAT), RCE (85 -> CRITICAL)
+    client.post(f"/api/site/{sid}/test-absorb", json={"kind": "api_scrape"}, headers={"X-MIRAGE-Client-IP": "198.51.100.11"})
+    client.post(f"/api/site/{sid}/test-absorb", json={"kind": "sqli"}, headers={"X-MIRAGE-Client-IP": "198.51.100.12"})
+    client.post(f"/api/site/{sid}/test-absorb", json={"kind": "rce"}, headers={"X-MIRAGE-Client-IP": "198.51.100.13"})
+
+    stats = client.get(f"/api/site/{sid}/stats").get_json()
+    scores = {e["ip_address"]: (e["threat_score"], e["classification"]) for e in stats["recent_events"]}
+    assert scores["198.51.100.11"] == (30, "SUSPICIOUS")
+    assert scores["198.51.100.12"] == (65, "ACTIVE_THREAT")
+    assert scores["198.51.100.13"] == (85, "CRITICAL")
+    assert stats["threat_distribution"]["Suspicious"] >= 1
+    assert stats["threat_distribution"]["Active"] >= 1
+    assert stats["threat_distribution"]["Critical"] >= 1
+
+
 
 
 
