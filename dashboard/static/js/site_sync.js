@@ -4,6 +4,7 @@
     const SNAP_PREFIX = 'mirage_site_snap_';
 
     let _hydratePromise = null;
+    let _hashSyncPromise = null;
     let _backupTimer = null;
 
     function emptyState() {
@@ -261,6 +262,7 @@
         if (_hydratePromise && !force) return _hydratePromise;
 
         _hydratePromise = (async () => {
+            await importSyncFromHash();
             const localState = readFullState();
             const savedList = readSaved();
             if (savedList.length && (!localState.sites || !localState.sites.length)) {
@@ -354,6 +356,138 @@
             .replace(/"/g, '&quot;');
     }
 
+    function encodeStateToken(stateObj) {
+        const jsonStr = JSON.stringify(stateObj);
+        const bytes = new TextEncoder().encode(jsonStr);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+            bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        }
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeSyncToken(rawInput) {
+        let token = String(rawInput || '').trim();
+        if (!token) throw new Error('Empty sync link or code');
+        const hashIdx = token.indexOf('#sync=');
+        if (hashIdx !== -1) token = token.slice(hashIdx + 6);
+        else if (token.startsWith('sync=')) token = token.slice(5);
+        token = token.split('&')[0].trim();
+        const b64 = token.replace(/-/g, '+').replace(/_/g, '/');
+        const pad = b64 + '==='.slice((b64.length + 3) % 4);
+        const bin = atob(pad);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const parsed = JSON.parse(new TextDecoder().decode(bytes));
+        if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.sites)) {
+            throw new Error('Invalid MIRAGE sync payload');
+        }
+        return parsed;
+    }
+
+    function compactStateForShare(state) {
+        const st = state || emptyState();
+        const compactEvents = (st.events || []).slice(-35).map((ev) => {
+            const copy = Object.assign({}, ev);
+            if (typeof copy.details === 'string' && copy.details.length > 320) {
+                copy.details = copy.details.slice(0, 320);
+            }
+            return copy;
+        });
+        return {
+            sites: (st.sites || []).slice(0, 50),
+            attackers: (st.attackers || []).slice(0, 60),
+            site_attackers: (st.site_attackers || []).slice(0, 100),
+            events: compactEvents,
+            credentials: (st.credentials || []).slice(-35),
+            quarantine_log: (st.quarantine_log || []).slice(-35),
+        };
+    }
+
+    function mergeStateSnapshots(base, incoming) {
+        const a = base || emptyState();
+        const b = incoming || emptyState();
+        const siteMap = new Map();
+        for (const s of (a.sites || []).concat(b.sites || [])) {
+            if (!s || !s.site_id) continue;
+            const prev = siteMap.get(s.site_id);
+            if (!prev) siteMap.set(s.site_id, s);
+            else {
+                siteMap.set(s.site_id, Object.assign({}, prev, s, {
+                    total_absorbed: Math.max(Number(prev.total_absorbed || 0), Number(s.total_absorbed || 0)),
+                    fake_records_served: Math.max(Number(prev.fake_records_served || 0), Number(s.fake_records_served || 0)),
+                }));
+            }
+        }
+        return {
+            sites: Array.from(siteMap.values()).slice(0, 50),
+            attackers: (b.attackers || []).concat(a.attackers || []).slice(0, 200),
+            site_attackers: (b.site_attackers || []).concat(a.site_attackers || []).slice(0, 300),
+            events: (a.events || []).concat(b.events || []).slice(-150),
+            credentials: (a.credentials || []).concat(b.credentials || []).slice(-100),
+            quarantine_log: (a.quarantine_log || []).concat(b.quarantine_log || []).slice(-100),
+        };
+    }
+
+    async function buildSyncLink() {
+        const fresh = await backupNow();
+        const state = fresh || readFullState();
+        const compact = compactStateForShare(state);
+        const token = encodeStateToken(compact);
+        const url = `${window.location.origin}/sites#sync=${token}`;
+        return {
+            url,
+            token,
+            siteCount: compact.sites.length,
+            eventCount: compact.events.length,
+        };
+    }
+
+    async function importSyncPayload(rawInput) {
+        const decoded = decodeSyncToken(rawInput);
+        const mergedLocal = mergeStateSnapshots(readFullState(), decoded);
+        writeFullState(mergedLocal);
+        _hydratePromise = null;
+
+        try {
+            const res = await fetch('/api/state/restore', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ state: decoded }),
+                cache: 'no-store',
+            });
+            if (res.ok) {
+                const json = await res.json();
+                if (json && json.state) {
+                    writeFullState(json.state);
+                    const detail = { imported: true, summary: json.summary, sites: json.sites || json.state.sites || [], state: json.state };
+                    window.dispatchEvent(new CustomEvent('mirage:synced', { detail }));
+                    return detail;
+                }
+            }
+        } catch {}
+
+        const detail = { imported: true, summary: { sites: (decoded.sites || []).length }, sites: mergedLocal.sites, state: mergedLocal };
+        window.dispatchEvent(new CustomEvent('mirage:synced', { detail }));
+        return detail;
+    }
+
+    function importSyncFromHash() {
+        const hash = window.location.hash || '';
+        const match = hash.match(/[#&]sync=([A-Za-z0-9\-_]+)/);
+        if (!match) return Promise.resolve(null);
+        if (_hashSyncPromise) return _hashSyncPromise;
+
+        const token = match[1];
+        try {
+            const cleanUrl = window.location.pathname + window.location.search;
+            window.history.replaceState(null, '', cleanUrl);
+        } catch {}
+
+        _hashSyncPromise = importSyncPayload(token).catch(() => null);
+        return _hashSyncPromise;
+    }
+
     global.MirageSiteSync = {
         saveSite,
         saveMany,
@@ -371,6 +505,9 @@
         scheduleBackup,
         backupNow,
         restoreMissingSites,
+        buildSyncLink,
+        importSyncPayload,
+        importSyncFromHash,
         escapeHtml,
     };
 })(window);

@@ -4,6 +4,7 @@ function getProtocolIcon(protocol) {
         case 'SSH': return '🖥️';
         case 'FTP': return '📁';
         case 'HONEYTOKEN': return '🪤';
+        case 'SHIELD': return '🛡️';
         default: return '⚡';
     }
 }
@@ -47,12 +48,12 @@ function renderTimeline(events, container) {
             <div class="timeline-item">
                 <span class="timeline-dot ${dotColor}"></span>
                 <div class="timeline-content">
-                    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px;">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;">
                         <span class="timeline-time">${escapeHtml(ev.timestamp || '')}</span>
                         <span class="timeline-score" style="color: var(--neon-${dotColor});">${pts} pts &rarr; Score: ${score}</span>
                     </div>
-                    <div style="font-size: 0.95rem; color: var(--text-bright); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-                        <span>${icon} [${escapeHtml(ev.protocol || 'EVENT')}] <strong>${escapeHtml(ev.event_type || '')}</strong>: ${escapeHtml(desc)}</span>
+                    <div style="font-size: 0.95rem; color: var(--text-bright); display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px; min-width: 0;">
+                        <span style="min-width: 0; flex: 1 1 220px; overflow-wrap: anywhere; word-break: break-word;">${icon} [${escapeHtml(ev.protocol || 'EVENT')}] <strong>${escapeHtml(ev.event_type || '')}</strong>: ${escapeHtml(desc)}</span>
                         ${mitreTag}
                     </div>
                 </div>

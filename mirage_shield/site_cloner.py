@@ -68,15 +68,6 @@ class SiteCloner:
         """Generate a filesystem-safe directory name from the domain."""
         return re.sub(r"[^\w\-.]", "_", self.domain)
 
-    def set_target(self, target_url: str):
-        """Switch target URL and reset clone destination."""
-        self.target_url = target_url.rstrip("/")
-        self.parsed = urlparse(self.target_url)
-        self.domain = self.parsed.netloc or "localhost"
-        self.clone_path = os.path.join(self.clone_dir, self._safe_dirname())
-        self.cloned_pages = {}
-        self.cloned_assets = {}
-
     def clone(self, max_pages: int = 3) -> str:
         """
         Clone the target website (index + key internal pages).
@@ -416,27 +407,6 @@ class SiteCloner:
         if os.path.isfile(asset_path):
             return asset_path
         return ""
-
-    def _download_asset(self, url: str) -> str:
-        """Optional helper to download a CSS/JS/image asset locally."""
-        if url in self.cloned_assets:
-            return self.cloned_assets[url]
-        try:
-            resp = self.session.get(url, timeout=8, verify=False)
-            resp.raise_for_status()
-            ext = os.path.splitext(urlparse(url).path)[1] or ".bin"
-            if len(ext) > 10:
-                ext = ".bin"
-            name_hash = hashlib.md5(url.encode()).hexdigest()[:12]
-            filename = f"{name_hash}{ext}"
-            filepath = os.path.join(self.clone_path, "assets", filename)
-            with open(filepath, "wb") as f:
-                f.write(resp.content)
-            self.cloned_assets[url] = filepath
-            return filepath
-        except Exception as e:
-            logger.debug(f"Could not download asset {url}: {e}")
-            return None
 
     def _create_fallback_clone(self) -> str:
         """Create a realistic corporate portal decoy if target isn't reachable yet."""

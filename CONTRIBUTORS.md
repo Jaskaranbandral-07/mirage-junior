@@ -52,9 +52,9 @@
 ### 🛠️ Key Modules & Contributions:
 | Module | Primary Files | Description |
 | :--- | :--- | :--- |
-| **Dashboard Factory & UI Views** | `dashboard/app.py`<br>`dashboard/templates/*.html` | Dark-themed cyber SaaS dashboard pages: Global Overview, Protected Sites Directory, Personal Customer Site Dashboard, Extension Download Hub (`/extension`), Attack Log, Quarantine Manager, and Settings. |
-| **Frontend Styling** | `dashboard/static/css/style.css` | Custom neon dark-mode CSS with responsive grid layouts, Chart.js wrappers, mobile cyber navigation dock, and status badges. |
-| **Data Visualizations** | `dashboard/static/js/charts.js`<br>`dashboard/static/js/timeline.js` | Chart.js integration (Threat Distribution, Top Countries, 24h Timeline, MITRE Heatmap), 5-second auto-refresh polling, and attack timeline replay. |
+| **Dashboard Factory & UI Views** | `dashboard/app.py`<br>`dashboard/templates/*.html` | Dark/Light-themed cyber SaaS dashboard pages: Protected Sites Directory, Personal Customer Site Dashboard, Shield Proxy, Extension Download Hub (`/extension`), Attack Log, Quarantine Manager, and Settings. |
+| **Frontend Styling** | `dashboard/static/css/style.css`<br>`dashboard/static/js/theme_switcher.js` | Custom neon dark/light CSS with responsive grid layouts, View Transitions theme toggle, mobile cyber navigation dock, and status badges. |
+| **Data Visualizations** | `dashboard/templates/site_dashboard.html`<br>`dashboard/static/js/timeline.js`<br>`dashboard/static/js/attack_inspector.js` | Per-site Chart.js graphs (Severity Doughnut, MITRE ATT&CK Bar), 5-second auto-refresh polling, Method & Code Inspector modal, and attack timeline replay. |
 | **Telegram Alerting & Settings** | `engine/alert_manager.py`<br>`dashboard/templates/settings.html` | Graded Telegram Bot API push alerting (`CRITICAL`, `ACTIVE_THREAT`, `SUSPICIOUS`) and user-configurable Telegram Bot Token / Chat ID / Whitelist panel. |
 | **Core Scoring Tests** | `tests/test_scoring.py` | Unit tests verifying behavioral scoring thresholds, lateral scan bonuses, and auto-quarantine triggers. |
 | **Presentation & Cloud Deploy** | `vercel_app.py`<br>`vercel.json`<br>`presentation.html`<br>`progress_tracker.html`<br>`MASTER_PROJECT_EXPLANATION.md`<br>`*.pdf` / `*.pptx` | Vercel serverless configuration, interactive 8-slide HTML/PPTX presentation deck, and evaluator walkthrough guides. |
@@ -84,6 +84,6 @@
 3. **Multi-Tenant Isolation:** Every customer site receives an isolated `site_id`, `api_key` (`ms_live_...`), and private `dashboard_key`. Customer backends authenticate via `X-MIRAGE-Site-Key` to `POST /api/ingest`, keeping every website's personal dashboard completely isolated.
 
 ### How Relish Explains UI, Telegram Alerts & Deployment (2 mins — Simple & Clear)
-1. **SaaS Dashboard & Per-Site UI:** Built the dark-mode HTML/CSS interface (`dashboard/templates/` & `style.css`), responsive Chart.js dashboards (`charts.js`), 10-per-page attack log filtering, and customer workspace views (`sites.html`, `site_dashboard.html`) polling live APIs every 5 seconds.
+1. **SaaS Dashboard & Per-Site UI:** Built the dark/light HTML/CSS interface (`dashboard/templates/` & `style.css`), per-site Chart.js visualizations, 10-per-page attack log filtering, and customer workspace views (`sites.html`, `site_dashboard.html`) polling live APIs every 5 seconds.
 2. **Telegram Bot Notifications & Settings:** `engine/alert_manager.py` sends instant formatted Telegram push notifications via Bot API (`requests.post`), configured right from the `/settings` UI.
 3. **Testing & Vercel Cloud Hosting:** Maintains core scoring tests (`test_scoring.py`), presentation decks (`presentation.html`), and Vercel serverless WSGI hosting (`vercel_app.py`, `vercel.json`).

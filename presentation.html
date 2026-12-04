@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MIRAGE Junior — 8-Slide Official Presentation Deck</title>
+  <title>MIRAGE Shield — 8-Slide Official Presentation Deck</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg-dark: #090d16;
-      --bg-card: rgba(18, 24, 38, 0.9);
-      --bg-card-border: rgba(0, 212, 255, 0.2);
+      --bg-card: rgba(18, 24, 38, 0.92);
+      --bg-card-border: rgba(0, 212, 255, 0.22);
       --accent-cyan: #00d4ff;
       --accent-green: #00ff88;
       --accent-orange: #ff9900;
@@ -20,14 +20,7 @@
       --text-main: #f0f6fc;
       --text-muted: #94a3b8;
     }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-font-smoothing: antialiased;
-    }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
     body {
       background-color: var(--bg-dark);
       color: var(--text-main);
@@ -39,786 +32,368 @@
       flex-direction: column;
       user-select: none;
     }
-
     .cyber-bg {
       position: absolute;
       inset: 0;
-      background-image: 
+      background-image:
         radial-gradient(circle at 15% 20%, rgba(0, 212, 255, 0.08) 0%, transparent 40%),
         radial-gradient(circle at 85% 80%, rgba(168, 85, 247, 0.08) 0%, transparent 40%),
-        radial-gradient(circle at 50% 50%, rgba(0, 255, 136, 0.04) 0%, transparent 50%),
         linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
         linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
-      background-size: 100% 100%, 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+      background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
       pointer-events: none;
       z-index: 0;
     }
-
     header {
       position: relative;
       z-index: 10;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 16px 36px;
+      padding: 14px 36px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      background: rgba(9, 13, 22, 0.7);
+      background: rgba(9, 13, 22, 0.78);
       backdrop-filter: blur(12px);
     }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-weight: 800;
-      font-size: 1.15rem;
-      letter-spacing: 1.5px;
-      color: #fff;
-    }
-
-    .brand-badge {
-      background: linear-gradient(135deg, var(--accent-cyan), #0077ff);
-      color: #000;
-      font-weight: 900;
-      font-size: 0.75rem;
-      padding: 4px 8px;
-      border-radius: 6px;
-      letter-spacing: 1px;
-    }
-
-    .header-links {
-      display: flex;
-      gap: 20px;
-      align-items: center;
-      font-size: 0.85rem;
-      font-family: 'Fira Code', monospace;
-    }
-
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 1.1rem; letter-spacing: 1px; color: #fff; }
+    .brand-badge { background: linear-gradient(135deg, var(--accent-cyan), #0077ff); color: #000; font-weight: 900; font-size: 0.75rem; padding: 4px 8px; border-radius: 6px; }
+    .header-links { display: flex; gap: 14px; align-items: center; font-size: 0.82rem; font-family: 'Fira Code', monospace; flex-wrap: wrap; }
     .header-links a {
-      color: var(--accent-cyan);
-      text-decoration: none;
-      transition: all 0.2s;
-      padding: 4px 10px;
-      border-radius: 6px;
-      background: rgba(0, 212, 255, 0.08);
-      border: 1px solid rgba(0, 212, 255, 0.2);
+      color: var(--accent-cyan); text-decoration: none; padding: 4px 10px;
+      border-radius: 6px; background: rgba(0, 212, 255, 0.08); border: 1px solid rgba(0, 212, 255, 0.22);
     }
-
-    .header-links a:hover {
-      background: rgba(0, 212, 255, 0.2);
-      box-shadow: 0 0 12px rgba(0, 212, 255, 0.4);
-    }
-
     .deck-viewport {
-      flex: 1;
-      position: relative;
-      z-index: 1;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px 48px;
+      flex: 1; position: relative; z-index: 1; overflow: hidden;
+      display: flex; align-items: center; justify-content: center; padding: 20px 42px;
     }
-
     .slide {
       position: absolute;
-      width: calc(100% - 96px);
-      max-width: 1350px;
-      height: calc(100% - 30px);
-      max-height: 750px;
-      background: var(--bg-card);
-      border: 1px solid var(--bg-card-border);
-      border-radius: 20px;
-      padding: 44px 52px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-      display: flex;
-      flex-direction: column;
-      opacity: 0;
-      transform: translateY(20px) scale(0.98);
-      pointer-events: none;
-      transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-      overflow-y: auto;
+      width: calc(100% - 84px); max-width: 1340px;
+      height: calc(100% - 24px); max-height: 750px;
+      background: var(--bg-card); border: 1px solid var(--bg-card-border);
+      border-radius: 20px; padding: 38px 46px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      display: flex; flex-direction: column;
+      opacity: 0; transform: translateY(18px) scale(0.985); pointer-events: none;
+      transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1); overflow-y: auto;
     }
-
-    .slide.active {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-      pointer-events: auto;
-    }
-
+    .slide.active { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
     .slide-category {
-      font-size: 0.8rem;
-      text-transform: uppercase;
-      letter-spacing: 2.5px;
-      font-weight: 700;
-      color: var(--accent-cyan);
-      margin-bottom: 8px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
+      font-size: 0.78rem; text-transform: uppercase; letter-spacing: 2px;
+      color: var(--accent-cyan); font-weight: 700; margin-bottom: 8px; font-family: 'Fira Code', monospace;
     }
-
-    .slide-category::before {
-      content: '';
-      display: inline-block;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--accent-cyan);
-      box-shadow: 0 0 8px var(--accent-cyan);
-    }
-
-    .slide-title {
-      font-size: 2.2rem;
-      font-weight: 800;
-      color: #fff;
-      letter-spacing: -0.5px;
-      margin-bottom: 22px;
-      line-height: 1.2;
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 26px;
-      flex: 1;
-    }
-
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 24px;
-      flex: 1;
-    }
-
-    .grid-4 {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      grid-template-rows: repeat(2, 1fr);
-      gap: 20px;
-      flex: 1;
-    }
-
-    .grid-5 {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 16px;
-      flex: 1;
-    }
-
+    .slide-title { font-size: 2.1rem; font-weight: 800; line-height: 1.2; margin-bottom: 20px; color: #fff; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; flex: 1; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; flex: 1; }
     .card {
-      background: rgba(255, 255, 255, 0.025);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 14px;
-      padding: 22px 24px;
-      display: flex;
-      flex-direction: column;
+      background: rgba(9, 13, 22, 0.72); border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 10px;
     }
-
-    .card.danger {
-      border-color: rgba(255, 51, 102, 0.3);
-      background: rgba(255, 51, 102, 0.03);
-    }
-
-    .card.success {
-      border-color: rgba(0, 255, 136, 0.3);
-      background: rgba(0, 255, 136, 0.03);
-    }
-
-    .card-title {
-      font-size: 1.15rem;
-      font-weight: 700;
-      margin-bottom: 12px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .card-title.cyan { color: var(--accent-cyan); }
-    .card-title.green { color: var(--accent-green); }
-    .card-title.orange { color: var(--accent-orange); }
-    .card-title.red { color: var(--accent-red); }
-    .card-title.purple { color: var(--accent-purple); }
-
-    .card-body {
-      font-size: 0.95rem;
-      line-height: 1.6;
-      color: var(--text-muted);
-      flex: 1;
-    }
-
-    .card-body strong {
-      color: #fff;
-    }
-
-    .card-list {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .card-list li {
-      position: relative;
-      padding-left: 20px;
-      font-size: 0.92rem;
-      line-height: 1.5;
-    }
-
-    .card-list li::before {
-      content: '▹';
-      position: absolute;
-      left: 0;
-      color: var(--accent-cyan);
-      font-weight: bold;
-    }
-
+    .card.danger { border-color: rgba(255, 51, 102, 0.35); background: rgba(255, 51, 102, 0.05); }
+    .card.success { border-color: rgba(0, 255, 136, 0.32); background: rgba(0, 255, 136, 0.04); }
+    .card-title { font-size: 1.05rem; font-weight: 700; }
+    .cyan { color: var(--accent-cyan); }
+    .green { color: var(--accent-green); }
+    .orange { color: var(--accent-orange); }
+    .red { color: var(--accent-red); }
+    .purple { color: var(--accent-purple); }
+    .card-body { font-size: 0.92rem; color: var(--text-muted); line-height: 1.55; }
+    .card-body strong { color: #fff; }
+    .card-list { list-style: none; display: grid; gap: 10px; }
+    .card-list li { position: relative; padding-left: 16px; }
+    .card-list li::before { content: "▸"; position: absolute; left: 0; color: var(--accent-cyan); }
     .code-block {
-      background: #06090f;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 8px;
-      padding: 10px 14px;
-      font-family: 'Fira Code', monospace;
-      font-size: 0.85rem;
-      color: var(--accent-green);
-      margin: 10px 0;
-      overflow-x: auto;
+      background: #05080f; border: 1px solid rgba(0, 212, 255, 0.25); border-radius: 8px;
+      padding: 10px 12px; font-family: 'Fira Code', monospace; font-size: 0.78rem;
+      color: var(--accent-green); margin-top: 8px; overflow-x: auto; white-space: pre-wrap;
     }
-
     .formula-box {
-      background: rgba(0, 212, 255, 0.06);
-      border: 1px solid var(--accent-cyan);
-      border-radius: 10px;
-      padding: 14px;
-      font-family: 'Fira Code', monospace;
-      font-size: 1.15rem;
-      text-align: center;
-      color: #fff;
-      margin: 12px 0;
+      background: rgba(0, 212, 255, 0.08); border: 1px solid rgba(0, 212, 255, 0.3);
+      border-radius: 10px; padding: 12px; text-align: center;
+      font-family: 'Fira Code', monospace; font-weight: 700; color: var(--accent-cyan); margin-bottom: 10px;
     }
-
-    .badge {
-      display: inline-block;
-      padding: 3px 8px;
-      font-size: 0.72rem;
-      font-weight: 700;
-      border-radius: 4px;
-      text-transform: uppercase;
-      font-family: 'Fira Code', monospace;
-    }
-    .badge-cyan { background: rgba(0, 212, 255, 0.15); color: var(--accent-cyan); border: 1px solid var(--accent-cyan); }
-    .badge-red { background: rgba(255, 51, 102, 0.15); color: var(--accent-red); border: 1px solid var(--accent-red); }
-    .badge-green { background: rgba(0, 255, 136, 0.15); color: var(--accent-green); border: 1px solid var(--accent-green); }
-
     footer {
-      position: relative;
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 36px;
-      background: rgba(9, 13, 22, 0.85);
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      font-size: 0.88rem;
+      position: relative; z-index: 10; display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 36px; border-top: 1px solid rgba(255,255,255,0.08); background: rgba(9, 13, 22, 0.82);
     }
-
-    .slide-indicator {
-      font-family: 'Fira Code', monospace;
-      color: var(--text-muted);
-    }
-    .slide-indicator span {
-      color: var(--accent-cyan);
-      font-weight: 700;
-    }
-
-    .nav-buttons {
-      display: flex;
-      gap: 12px;
-      align-items: center;
-    }
-
+    .slide-indicator { font-family: 'Fira Code', monospace; font-size: 0.85rem; color: var(--accent-cyan); font-weight: 700; }
+    .key-hint { font-size: 0.8rem; color: var(--text-muted); }
+    kbd { background: #1e293b; padding: 2px 7px; border-radius: 4px; border: 1px solid #334155; color: #fff; font-size: 0.76rem; }
+    .nav-buttons { display: flex; gap: 10px; }
     .btn {
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: #fff;
-      padding: 8px 18px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 0.85rem;
-      transition: all 0.2s;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      text-decoration: none;
+      padding: 9px 18px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.15);
+      background: #131b2e; color: #fff; font-weight: 600; cursor: pointer; text-decoration: none;
     }
-
-    .btn:hover {
-      background: rgba(0, 212, 255, 0.2);
-      border-color: var(--accent-cyan);
-      color: var(--accent-cyan);
-    }
-
-    .btn-primary {
-      background: linear-gradient(135deg, var(--accent-cyan), #0077ff);
-      color: #000;
-      border: none;
-      font-weight: 700;
-    }
-    .btn-primary:hover {
-      box-shadow: 0 0 16px rgba(0, 212, 255, 0.5);
-      color: #000;
-    }
-
-    .key-hint {
-      font-size: 0.75rem;
-      color: #64748b;
-      font-family: 'Fira Code', monospace;
-    }
-    .key-hint kbd {
-      background: #1e293b;
-      padding: 2px 6px;
-      border-radius: 4px;
-      border: 1px solid #334155;
-      color: #cbd5e1;
-    }
-
-    /* ─── MOBILE PHONES RESPONSIVE ─── */
-    @media (max-width: 768px) {
-      body {
-        height: 100vh;
-        overflow: hidden;
-      }
-
-      header {
-        padding: 10px 14px;
-      }
-
-      .brand {
-        font-size: 0.95rem;
-      }
-
-      .brand span:last-child {
-        display: none;
-      }
-
-      .header-links {
-        display: none;
-      }
-
-      .deck-viewport {
-        padding: 8px 6px;
-        height: calc(100vh - 110px);
-      }
-
-      .slide {
-        width: calc(100% - 12px);
-        height: calc(100% - 8px);
-        max-height: none;
-        padding: 16px 14px 24px 14px;
-        border-radius: 14px;
-        overflow-y: auto;
-        -webkit-overflow-scrolling: touch;
-      }
-
-      .slide-title {
-        font-size: 1.35rem;
-        margin-bottom: 12px;
-        line-height: 1.25;
-      }
-
-      .slide-category {
-        font-size: 0.65rem;
-        letter-spacing: 1px;
-      }
-
-      .grid-2, .grid-3, .grid-4, .grid-5 {
-        grid-template-columns: 1fr !important;
-        gap: 12px !important;
-      }
-
-      .card {
-        padding: 14px;
-        border-radius: 10px;
-      }
-
-      .card-title {
-        font-size: 0.95rem;
-        margin-bottom: 6px;
-      }
-
-      .card-body {
-        font-size: 0.85rem;
-        line-height: 1.5;
-      }
-
-      .card-list li {
-        font-size: 0.82rem;
-      }
-
-      .formula-box {
-        font-size: 0.95rem;
-        padding: 10px;
-        margin: 8px 0;
-      }
-
-      .code-block {
-        font-size: 0.72rem;
-        padding: 8px 10px;
-      }
-
-      footer {
-        padding: 10px 14px;
-        flex-direction: row;
-        gap: 8px;
-      }
-
-      .key-hint {
-        display: none;
-      }
-
-      .slide-indicator {
-        font-size: 0.78rem;
-      }
-
-      .btn {
-        padding: 8px 12px;
-        font-size: 0.78rem;
-      }
+    .btn-primary { background: linear-gradient(135deg, var(--accent-cyan), #0077ff); color: #000; border: none; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    @media (max-width: 960px) {
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+      .slide { padding: 22px; width: calc(100% - 24px); }
+      .deck-viewport { padding: 12px; }
+      .key-hint { display: none; }
     }
   </style>
 </head>
 <body>
-
   <div class="cyber-bg"></div>
-
-  <!-- Header -->
   <header>
     <div class="brand">
       <span class="brand-badge">8 SLIDES</span>
-      <span>MIRAGE JUNIOR</span>
-      <span style="font-weight: 400; color: #64748b; font-size: 0.9rem;">| Intelligent Deception Network</span>
+      <span>MIRAGE SHIELD</span>
+      <span style="font-weight:400;color:#64748b;font-size:0.88rem;">| Multi-Tenant Cyber Deception &amp; Active WAF</span>
     </div>
     <div class="header-links">
-      <a href="https://mirage-junior.vercel.app" target="_blank">🌐 Live Production</a>
-      <a href="https://github.com/Jaskaranbandral-07/mirage-junior" target="_blank">💻 Team Leader GitHub</a>
-      <a href="https://github.com/2024A7R009/mirage-junior" target="_blank">🚀 Contributor GitHub</a>
+      <a href="https://mirage-junior.vercel.app" target="_blank">🌐 Live Platform</a>
+      <a href="https://demotarget.vercel.app" target="_blank">💳 NovaPay Demo</a>
+      <a href="https://github.com/Jaskaranbandral-07/mirage-junior" target="_blank">💻 GitHub</a>
     </div>
   </header>
 
-  <!-- Deck Viewport -->
   <main class="deck-viewport">
-
-    <!-- SLIDE 1: Title -->
+    <!-- SLIDE 1 -->
     <div class="slide active" id="slide-1">
-      <div class="slide-category">B.Tech Capstone Project Defense • Slide 1 of 8</div>
-      <h1 class="slide-title" style="font-size: 3rem; margin-top: 10px;">
-        <span style="background: linear-gradient(135deg, #00d4ff, #00ff88); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">MIRAGE JUNIOR</span><br>
-        Next-Generation Intelligent Deception Network & Dynamic Quarantine
+      <div class="slide-category">B.Tech Capstone Defense • Slide 1 of 8</div>
+      <h1 class="slide-title" style="font-size:2.75rem;margin-top:8px;">
+        <span style="background:linear-gradient(135deg,#00d4ff,#00ff88);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">MIRAGE SHIELD</span><br>
+        Multi-Tenant Cyber Deception &amp; Active WAF Platform
       </h1>
-      <p style="font-size: 1.15rem; color: var(--text-muted); max-width: 900px; line-height: 1.6; margin-bottom: 28px;">
-        An autonomous, high-fidelity cyber deception architecture combining low-interaction multi-protocol decoy services, real-time exponential threat scoring, zero-delay 25-point dynamic firewall containment, and instant Telegram push telemetry.
+      <p style="font-size:1.08rem;color:var(--text-muted);max-width:920px;line-height:1.6;margin-bottom:26px;">
+        Installable website defense that intercepts hostile requests before customer databases execute, circulates 100% useless synthetic decoy payloads, isolates telemetry into per-website dashboards, and auto-quarantines severe attackers.
       </p>
-
-      <div class="grid-3" style="flex: none; margin-top: auto;">
+      <div class="grid-3" style="margin-top:auto;">
         <div class="card">
-          <div class="card-title cyan">👨‍💻 Project Lead</div>
+          <div class="card-title cyan">👨‍💻 Team Leader</div>
           <div class="card-body">
             <strong>Jaskaran Bandral</strong><br>
-            GitHub: <span style="color: var(--accent-cyan); font-family: 'Fira Code', monospace;">@Jaskaranbandral-07</span><br>
-            Role: Architecture, Engine & Security Lead
+            <span style="color:var(--accent-cyan);font-family:'Fira Code',monospace;">@Jaskaranbandral-07</span><br>
+            Shield Proxy, Synthetic Engine, Python/Node SDKs, Chrome Extension, Multi-Tenant DB &amp; Scoring
           </div>
         </div>
         <div class="card">
-          <div class="card-title green">🤝 Co-Developer & Testing</div>
+          <div class="card-title green">🤝 Teammate</div>
           <div class="card-body">
             <strong>Relish Sharma</strong><br>
-            GitHub: <span style="color: var(--accent-green); font-family: 'Fira Code', monospace;">@2024A7R009</span><br>
-            Role: Telemetry, Integration & Deployment
+            <span style="color:var(--accent-green);font-family:'Fira Code',monospace;">@2024A7R009</span><br>
+            SaaS Dashboard UI/UX, Chart.js, Dark/Light Theme, Telegram Bot Alerts &amp; Vercel Deployment
           </div>
         </div>
         <div class="card">
-          <div class="card-title purple">⚡ Live Production Status</div>
+          <div class="card-title purple">⚡ Verified Build Status</div>
           <div class="card-body">
-            Decoys: <strong>5 Protocols Active</strong><br>
-            Auto-Quarantine: <strong>Dynamic @ 25 pts</strong><br>
-            Alerts: <strong>Live Telegram Push to Mobile</strong>
+            Integration: <strong>Python + Node SDKs, Proxy &amp; Chrome Ext</strong><br>
+            Tests: <strong>37 / 37 Automated Passing</strong><br>
+            Live: <strong>mirage-junior.vercel.app</strong>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- SLIDE 2: Problem Statement -->
+    <!-- SLIDE 2 -->
     <div class="slide" id="slide-2">
-      <div class="slide-category">Problem Definition & Motivation • Slide 2 of 8</div>
-      <h2 class="slide-title">The Core Problem Statement: Why Traditional Defenses Fail</h2>
-
+      <div class="slide-category">Problem Definition • Slide 2 of 8</div>
+      <h2 class="slide-title">Why Traditional WAFs &amp; Student Honeypots Fall Short</h2>
       <div class="grid-2">
         <div class="card danger">
-          <div class="card-title red">🚨 Why Traditional Firewalls & IDS Fail</div>
+          <div class="card-title red">🚨 Industry &amp; Academic Gaps</div>
           <div class="card-body">
             <ul class="card-list">
-              <li><strong>Firewalls & Signature IDS are Reactive:</strong> They only match known attack signatures. Novel zero-day payloads pass completely undetected.</li>
-              <li><strong>Zero Internal Lateral Movement Visibility:</strong> Once an attacker breaches the perimeter boundary (via phishing or leaked VPN credentials), firewalls provide zero internal visibility.</li>
-              <li><strong>Alert Fatigue:</strong> SOC analysts receive 10,000+ noisy alerts per day with high false-positive rates, burying real critical intrusions.</li>
-              <li><strong>Attacker Asymmetry:</strong> The defender must protect 100% of attack surfaces, while an attacker only needs a single misconfiguration to compromise the entire network.</li>
+              <li><strong>Blunt 403 WAF Blocks Tip Off Attackers:</strong> Instant error codes tell scanners to mutate payloads or rotate proxies immediately.</li>
+              <li><strong>Passive Academic Honeypots:</strong> Typical student projects run isolated toy servers that capture random scan noise and never protect a real website.</li>
+              <li><strong>Heavy Enterprise Tools:</strong> Solutions like T-Pot require 8–16 GB RAM, Docker stacks, and lack drop-in startup SDKs.</li>
+              <li><strong>No Multi-Tenant Separation:</strong> Logs from different targets blend together with no per-site API keys or private customer views.</li>
             </ul>
           </div>
         </div>
-
         <div class="card success">
-          <div class="card-title green">🎯 Project Objective (Why MIRAGE Junior?)</div>
+          <div class="card-title green">🎯 The MIRAGE Shield Shift</div>
           <div class="card-body">
             <ul class="card-list">
-              <li><strong>Flip the Asymmetry:</strong> Deploy high-enticement decoy servers across unused network spaces. Because legitimate users have no reason to touch decoys, <strong>every interaction is 100% malicious with zero false positives.</strong></li>
-              <li><strong>Sub-Second Threat Triage:</strong> Quantify attacker severity with mathematical weightings and decay rather than blunt binary blocks.</li>
-              <li><strong>Automated Containment:</strong> Dynamically sever network access at 25 threat points before lateral expansion occurs.</li>
-              <li><strong>Mobile SOC Reach:</strong> Push critical incident alerts directly to security admins via Telegram bots.</li>
+              <li><strong>Zero Self-Traps:</strong> MIRAGE's own SaaS dashboard stays clean; deception executes strictly on protected customer sites.</li>
+              <li><strong>Pre-Execution Absorption:</strong> Middleware intercepts SQLi, XSS, Traversal &amp; RCE before customer business logic or DB queries run.</li>
+              <li><strong>Synthetic Decoy Circulation:</strong> Feeds attackers deterministic fake PostgreSQL dumps, `$2b$12$DECOY` hashes &amp; `sk_decoy_invalid_*` keys.</li>
+              <li><strong>Automated Response:</strong> Quantifies risk (`0–100`), maps MITRE ATT&amp;CK, alerts via Telegram, and blocks IPs at `≥ 25` points.</li>
             </ul>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- SLIDE 3: Proposed Solution & Architecture -->
+    <!-- SLIDE 3 -->
     <div class="slide" id="slide-3">
-      <div class="slide-category">Architecture & Solution • Slide 3 of 8</div>
-      <h2 class="slide-title">Proposed Solution: 4-Tier Autonomous Deception Grid</h2>
-
+      <div class="slide-category">System Architecture • Slide 3 of 8</div>
+      <h2 class="slide-title">5-Stage Multi-Tenant Deception &amp; Absorption Pipeline</h2>
       <div class="grid-4">
         <div class="card">
-          <div class="card-title cyan">Tier 1: Deception Decoy Grid</div>
+          <div class="card-title cyan">1. Customer Edge</div>
           <div class="card-body">
-            Multi-protocol low-interaction honeypots (SSH, HTTP, FTP, Telnet, MySQL) emulating authentic server banners while strictly sandboxing commands to prevent host compromise.
+            Protects any site via <strong>2-line Python WSGI SDK</strong>, <strong>Node Express SDK</strong>, <strong>Reverse Proxy (:8443)</strong>, or 1-click <strong>Chrome Extension</strong>. Clean traffic passes directly to origin.
           </div>
         </div>
-
         <div class="card">
-          <div class="card-title green">Tier 2: Ingestion & Telemetry Bus</div>
+          <div class="card-title green">2. 6-Factor Shield</div>
           <div class="card-body">
-            Captures raw socket handshakes, parses HTTP payloads and login attempts, normalizes into JSON envelopes, and enriches with GeoIP location and MITRE ATT&CK TTP mapping.
+            <strong>TrafficAnalyzer</strong> scores UA scanners, request burst rate, 37+ suspicious paths, URL-decoded payloads, headers &amp; sticky history (ALLOW / REDIRECT / BLOCK).
           </div>
         </div>
-
         <div class="card">
-          <div class="card-title orange">Tier 3: Analytics & Containment Engine</div>
+          <div class="card-title orange">3. Synthetic &amp; Clone Traps</div>
           <div class="card-body">
-            Calculates behavioral threat scores in real-time with exponential threat decay. Triggers cross-platform OS firewall isolation (netsh/iptables) the instant score reaches 25 points.
+            <strong>SyntheticDeceptionEngine</strong> serves fake SQL/JSON/RCE/.env data; <strong>SiteCloner</strong> + <strong>HoneypotInjector</strong> mount 20 trap routes &amp; JS beacons inside <code>/portal/&lt;domain&gt;</code>.
           </div>
         </div>
-
         <div class="card">
-          <div class="card-title purple">Tier 4: Real-Time SOC Command Center</div>
+          <div class="card-title purple">4. SOC &amp; Quarantine</div>
           <div class="card-body">
-            Next.js 14 and Tailwind CSS dashboard with dark cyber glassmorphism, 10-per-page paginated attack feeds, attacker timeline replays, and instant mobile Telegram alerts.
+            Telemetry ingests via <code>X-MIRAGE-Site-Key</code> into 7-table <strong>SQLite WAL</strong>, tags <strong>MITRE ATT&amp;CK</strong>, enriches <strong>GeoIP</strong>, pushes <strong>Telegram</strong> alerts &amp; blocks via <code>netsh</code>/<code>iptables</code>.
           </div>
         </div>
       </div>
     </div>
 
-    <!-- SLIDE 4: The 5 Honeypot Services -->
+    <!-- SLIDE 4 -->
     <div class="slide" id="slide-4">
-      <div class="slide-category">Decoy Engineering • Slide 4 of 8</div>
-      <h2 class="slide-title">Multi-Protocol Decoys: Kyu, Kisliye & Kaise</h2>
-
-      <div class="grid-5">
-        <div class="card">
-          <div class="card-title cyan">SSH Decoy</div>
-          <div class="card-body">
-            <span class="badge badge-cyan">PORT 22 / 2222</span><br><br>
-            Emulates OpenSSH 8.2 banner. Records usernames, passwords, and terminal command execution attempts in a safe emulated shell.
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title green">HTTP Decoy</div>
-          <div class="card-body">
-            <span class="badge badge-green">PORT 80 / 8080</span><br><br>
-            Emulates vulnerable phpMyAdmin and wp-login portals. Captures directory traversal (../../etc/passwd), SQLi, and XSS attack vectors.
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title orange">FTP Decoy</div>
-          <div class="card-body">
-            <span class="badge badge-cyan">PORT 21 / 2121</span><br><br>
-            Emulates vsFTPd 2.3.4. Traps anonymous logins, credential harvesting, and unauthorized directory enumeration attempts.
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title purple">Telnet Decoy</div>
-          <div class="card-body">
-            <span class="badge badge-cyan">PORT 23 / 2323</span><br><br>
-            Captures automated IoT botnet swarms (Mirai/Mozi) rapidly cycling default embedded device passwords (admin:admin, root:root).
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title red">MySQL Decoy</div>
-          <div class="card-body">
-            <span class="badge badge-red">PORT 3306</span><br><br>
-            Emulates MySQL 8.0 handshake. Traps unauthorized database exfiltration queries and brute-force root access probes.
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- SLIDE 5: Threat Scoring Engine & Exponential Decay -->
-    <div class="slide" id="slide-5">
-      <div class="slide-category">Mathematical Modeling • Slide 5 of 8</div>
-      <h2 class="slide-title">Behavioral Threat Scoring & Mathematical Decay Model</h2>
-
+      <div class="slide-category">Deception Engineering • Slide 4 of 8</div>
+      <h2 class="slide-title">6-Factor Traffic Scoring &amp; Synthetic Fake-Data Traps</h2>
       <div class="grid-2">
         <div class="card">
-          <div class="card-title cyan">📐 The Threat Decay Formula</div>
+          <div class="card-title cyan">⚖️ 6-Factor Real-Time Analyzer (0–100)</div>
           <div class="card-body">
-            <div class="formula-box">
-              Score(t) = Score₀ · e^( -λ · Δt )
-            </div>
             <ul class="card-list">
-              <li><strong>Score₀:</strong> Accumulated raw behavioral threat points from attack events.</li>
-              <li><strong>λ (Decay Constant):</strong> ln(2) / Half-Life (configured for 3600s).</li>
-              <li><strong>Δt:</strong> Elapsed time in seconds since the attacker's last logged interaction.</li>
-              <li><strong>Why Decay?</strong> Transient internet scanners probe once and leave; their scores decay naturally to 0. Persistent attackers sustain rapid actions and reach quarantine.</li>
+              <li><strong>User-Agent (0–25 pts):</strong> Detects `sqlmap`, `nikto`, `nmap`, `nuclei`, `curl/`, `python-requests`.</li>
+              <li><strong>Burst Rate (0–20 pts):</strong> Sliding 60s window per IP (`>8`, `>15`, `>30` reqs).</li>
+              <li><strong>Path Suspicion (0–45 pts):</strong> `/.env`, `/admin`, `/wp-login.php`, `/backup.sql` (+40); `/robots.txt`, `/graphql` (+20).</li>
+              <li><strong>Payload Inspection (0–45 pts):</strong> URL-decoded SQLi, Command Injection, Path Traversal &amp; XSS.</li>
+              <li><strong>Headers &amp; Sticky History (0–50 pts):</strong> Missing browser headers + repeat hostile escalation.</li>
             </ul>
           </div>
         </div>
-
         <div class="card">
-          <div class="card-title orange">⚡ Action-Based Threat Weights Matrix</div>
+          <div class="card-title green">🧪 SyntheticDeceptionEngine Payloads</div>
           <div class="card-body">
             <ul class="card-list">
-              <li><strong>Port Scan / Decoy Probe (+5 pts):</strong> Low Risk (reconnaissance scan).</li>
-              <li><strong>Directory Traversal / Auth Probe (+15 pts):</strong> Medium Risk (path navigation / brute probe).</li>
-              <li><strong>SQL Injection / RCE Exploitation (+20 pts):</strong> High Risk (direct weaponized exploit payload).</li>
-              <li><strong>Sustained Brute Force / Burst (+30 pts):</strong> Critical Risk (automated dictionary attack).</li>
-              <li><strong>Honeytoken File Access (.env / .sql) (+40 pts):</strong> Severe Risk (guaranteed breach tripwire).</li>
+              <li><strong>SQLi Dump (`_fake_sqli_dump`):</strong> Fake PostgreSQL replica rows with `$2b$12$DECOY...` hashes.</li>
+              <li><strong>API Scraping (`_fake_api_records`):</strong> Fake customer JSON with `sk_decoy_invalid_*` tokens.</li>
+              <li><strong>Traversal &amp; RCE:</strong> Harmless synthetic `/etc/passwd`, `win.ini` &amp; `uid=1001(deploy)` shell output.</li>
+              <li><strong>Portal Cloner + 20 Traps:</strong> Rewrites links into `/portal/&lt;domain&gt;` + invisible crawler links + JS fingerprint beacons.</li>
             </ul>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- SLIDE 6: Auto-Quarantine (25 Pts) & Telegram Alerts -->
-    <div class="slide" id="slide-6">
-      <div class="slide-category">Autonomous Response • Slide 6 of 8</div>
-      <h2 class="slide-title">Zero-Delay Auto-Quarantine & Mobile Telegram Alerts</h2>
+    <!-- SLIDE 5 -->
+    <div class="slide" id="slide-5">
+      <div class="slide-category">Zero-Friction Integration • Slide 5 of 8</div>
+      <h2 class="slide-title">Drop-In Backend SDKs &amp; Manifest V3 Chrome Extension</h2>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title cyan">🐍 Python &amp; 🟩 Node.js Middleware</div>
+          <div class="card-body">
+            Both SDKs are downloadable in 1 click directly from each customer's personal dashboard (`/api/sdk/download/python` &amp; `/node`), support `stealth` mode, and extract POST credentials:
+            <div class="code-block">from mirage_shield.sdk.python_shield import protect_flask_app
+protect_flask_app(app, site_key="ms_live_...",
+                  shield_url="https://mirage-junior.vercel.app")</div>
+            <div class="code-block">const mirageShield = require("./node_shield");
+app.use(mirageShield({ siteKey: "ms_live_...", stealth: true }));</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title purple">🧩 Chrome Extension &amp; NovaPay Demo</div>
+          <div class="card-body">
+            <ul class="card-list">
+              <li><strong>1-Click Browser Onboarding:</strong> Manifest V3 popup detects active tab origin, registers the isolated `/site/&lt;site_id&gt;` workspace, triggers test SQLi probes &amp; opens `/portal/&lt;domain&gt;`.</li>
+              <li><strong>In-Browser Packaging:</strong> Downloadable anytime as `mirage-shield-extension.zip` from `/extension` or `/sites`.</li>
+              <li><strong>Live Demo Victim App (`demo_target/`):</strong> Standalone <strong>NovaPay FinTech</strong> app (`demotarget.vercel.app`) running silent background protection (`SilentBackendWAF`) — transparently excluded from student credit.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
 
+    <!-- SLIDE 6 -->
+    <div class="slide" id="slide-6">
+      <div class="slide-category">Intelligence &amp; Containment • Slide 6 of 8</div>
+      <h2 class="slide-title">Threat Scoring, MITRE ATT&amp;CK, Quarantine &amp; Telegram Alerts</h2>
       <div class="grid-2">
         <div class="card danger">
-          <div class="card-title red">🛡️ 25-Point Auto-Quarantine Threshold</div>
+          <div class="card-title red">🛡️ Scoring Engine &amp; Auto-Quarantine (≥ 25 Pts)</div>
           <div class="card-body">
+            <div class="formula-box">Score(A) = min(100, Σ max(W_rule(Eᵢ), pts(Eᵢ)) + M_lateral)</div>
             <ul class="card-list">
-              <li><strong>Why 25 Points?</strong> Calibrated to prevent false blocks from single casual port pings (5 pts), while instantly neutralizing deliberate multi-step attacks.</li>
-              <li><strong>Trigger Combinations:</strong>
-                <br>• 2 Directory Traversals: 15 + 15 = 30 pts ≥ 25 ➔ <strong>QUARANTINE</strong>
-                <br>• 1 SQL Injection + 1 Probe: 20 + 5 = 25 pts ≥ 25 ➔ <strong>QUARANTINE</strong>
-                <br>• 1 Brute-Force Burst: 30 pts ≥ 25 ➔ <strong>IMMEDIATE QUARANTINE</strong>
-              </li>
-              <li><strong>Sub-50ms Reaction Speed:</strong> Executes in &lt; 50ms compared to the 15–45 minute average response time of traditional human SOC teams.</li>
-              <li><strong>Cross-Platform OS Enforcement:</strong>
-                <div class="code-block">Linux: iptables -I INPUT -s &lt;ip&gt; -j DROP<br>Windows: netsh advfirewall firewall add rule name="MIRAGE-BLOCK" dir=in action=block remoteip=&lt;ip&gt;</div>
-              </li>
+              <li><strong>4 Severity Tiers:</strong> `0–20` Scanner • `21–50` Suspicious • `51–75` Active Threat • `76–100` Critical.</li>
+              <li><strong>Cross-Platform Firewall Enforcement:</strong> Executes `netsh advfirewall` (Windows) or `iptables` (Linux) with 1-hour expiry and graceful DB-only fallback if unprivileged.</li>
+              <li><strong>CIDR Whitelist Safety:</strong> Python `ipaddress` protects `127.0.0.1`, `localhost` &amp; LAN subnets (`192.168.0.0/16`, `10.0.0.0/8`, `172.16.0.0/12`).</li>
             </ul>
           </div>
         </div>
-
         <div class="card success">
-          <div class="card-title green">📱 Instant Telegram SOC Push Notifications</div>
+          <div class="card-title green">🗺️ MITRE ATT&amp;CK, GeoIP &amp; Telegram Alerts</div>
           <div class="card-body">
             <ul class="card-list">
-              <li><strong>Mobile SOC Reach:</strong> Security admins are not stationed at a terminal 24/7. Push notifications deliver instant situational awareness to smartphones anywhere.</li>
-              <li><strong>Asynchronous & Non-Blocking:</strong> Dispatched via background worker queue; network latency or bot delays never degrade decoy capture responsiveness.</li>
-              <li><strong>Rich Incident Payload Contents:</strong>
-                <br>• 🚨 Severity Banner: CRITICAL / QUARANTINE
-                <br>• 🌐 Attacker IP & GeoIP Origin Country
-                <br>• 🎯 Targeted Service & Exploit String
-                <br>• 📈 Real-Time Threat Score vs 25 Threshold
-                <br>• 🛡️ Confirmation of Applied Firewall DROP Rule
-              </li>
-              <li><strong>Zero-Secrets Git Security:</strong> Bot tokens & Chat IDs stored strictly in local .env files; never committed to public version control.</li>
+              <li><strong>MITRE ATT&amp;CK Mapping:</strong> Tags events across `T1190` (Exploit Public App), `T1110` (Brute Force), `T1078` (Valid/Default Accounts), `T1552.001` (Credentials in Files), `T1083` (Traversal/Files), `T1059` (Command Exec), `T1046` (Scanning).</li>
+              <li><strong>Rate-Limited GeoIP:</strong> Caches `ip-api.com` lookups (`45 req/min`) with instant private/loopback bypass.</li>
+              <li><strong>Graded Telegram Push Alerts:</strong> Dispatches formatted alerts for `SUSPICIOUS`, `ACTIVE_THREAT` &amp; `CRITICAL` scores via Bot API.</li>
             </ul>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- SLIDE 7: Command Center & Live Deployment -->
+    <!-- SLIDE 7 -->
     <div class="slide" id="slide-7">
-      <div class="slide-category">Operations & Deployment • Slide 7 of 8</div>
-      <h2 class="slide-title">SOC Command Dashboard & Production Deployment</h2>
-
+      <div class="slide-category">Multi-Tenant SaaS &amp; Verification • Slide 7 of 8</div>
+      <h2 class="slide-title">SaaS SOC Dashboard, Persistence &amp; 37/37 Passing Tests</h2>
       <div class="grid-2">
         <div class="card">
-          <div class="card-title cyan">🖥️ 6 Core Command Center Views</div>
+          <div class="card-title cyan">🖥️ Multi-Tenant Dashboard Views</div>
           <div class="card-body">
             <ul class="card-list">
-              <li><strong>Overview Command Hub (/):</strong> Executive KPIs, Threat Severity Doughnut & Top Attacking Countries Bar Charts.</li>
-              <li><strong>Full Attack Telemetry (/attacks):</strong> Clean 10-records-per-page pagination with protocol filter chips and 1-click CSV audit export.</li>
-              <li><strong>Attacker Profile & Timeline (/attacker/&lt;ip&gt;):</strong> Chronological narrative replay detailing the adversary's step-by-step kill-chain.</li>
-              <li><strong>Quarantine Hub (/quarantine):</strong> Active isolation management table with instant 1-click manual unblock overrides.</li>
-              <li><strong>Honeytoken Tripwires (/honeytokens):</strong> High-enticement decoy files (.env, credentials.xlsx, backup.sql) with watchdog filesystem traps.</li>
-              <li><strong>System Control Panel (/settings):</strong> Dynamic threshold adjustment (25 pts), Telegram bot toggle, and decoy port configurations.</li>
+              <li><strong>Protected Sites (`/sites`):</strong> Per-website cards, API keys, onboarding &amp; workspace deletion.</li>
+              <li><strong>Personal Customer View (`/site/&lt;id&gt;`):</strong> Shareable `?key=` mode, 5 live probe buttons, SDK downloads, Chart.js charts &amp; per-site CSV export.</li>
+              <li><strong>Attack Log (`/attacks`) &amp; Inspector:</strong> 10/page pagination, protocol pills &amp; <strong>View Method &amp; Code</strong> modal.</li>
+              <li><strong>Attacker Timeline (`/attacker/&lt;ip&gt;`), Quarantine &amp; Settings:</strong> Cumulative timeline replay, manual unblock, Dark ↔ Light animated theme switcher.</li>
             </ul>
           </div>
         </div>
-
         <div class="card">
-          <div class="card-title purple">🌐 Production Deployment & Git Sync</div>
+          <div class="card-title purple">🗄️ Storage, Vercel Persistence &amp; Test Suite</div>
           <div class="card-body">
             <ul class="card-list">
-              <li><strong>Vercel Edge Global Deployment:</strong> Live frontend deployed globally at <a href="https://mirage-junior.vercel.app" target="_blank" style="color: var(--accent-cyan);">mirage-junior.vercel.app</a> with zero cold-start latency.</li>
-              <li><strong>Zero-Dependency SQLite Backend:</strong> Embedded ACID storage using WAL (Write-Ahead Logging) mode, preventing database lockups during heavy port scans.</li>
-              <li><strong>Dual Synchronized Repositories:</strong>
-                <br>• Lead Repo: <a href="https://github.com/Jaskaranbandral-07/mirage-junior" target="_blank" style="color: var(--accent-cyan);">github.com/Jaskaranbandral-07/mirage-junior</a>
-                <br>• Contributor Repo: <a href="https://github.com/2024A7R009/mirage-junior" target="_blank" style="color: var(--accent-green);">github.com/2024A7R009/mirage-junior</a>
-              </li>
-              <li><strong>Robust Dual-Channel Streaming:</strong> Sub-second WebSockets with automatic fallback to 5-second asynchronous polling for resilient connectivity.</li>
+              <li><strong>7-Table SQLite WAL Schema:</strong> `sites`, `events`, `attackers`, `site_attackers`, `credentials`, `quarantine_log`, `honeytoken_triggers` + 9 indexes.</li>
+              <li><strong>Cold-Start Recovery (`site_sync.js`):</strong> Exports &amp; idempotently restores full snapshots across ephemeral Vercel `/tmp` containers.</li>
+              <li><strong>37/37 Automated Tests Passing:</strong> `test_scoring.py` (7), `test_shield.py` (22), `test_engines.py` (7) &amp; `test_node_sdk.py` / `test_node_sdk.js` (Node.js middleware).</li>
             </ul>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- SLIDE 8: Thank You -->
-    <div class="slide" id="slide-8" style="text-align: center; justify-content: center; align-items: center;">
-      <div class="slide-category" style="justify-content: center;">Capstone Defense Concluded • Slide 8 of 8</div>
-      <h1 class="slide-title" style="font-size: 3.5rem; margin-bottom: 16px;">
-        <span style="background: linear-gradient(135deg, #00d4ff, #00ff88); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Thank You!</span>
+    <!-- SLIDE 8 -->
+    <div class="slide" id="slide-8" style="text-align:center;justify-content:center;align-items:center;">
+      <div class="slide-category" style="justify-content:center;">Capstone Defense Concluded • Slide 8 of 8</div>
+      <h1 class="slide-title" style="font-size:3.2rem;margin-bottom:14px;">
+        <span style="background:linear-gradient(135deg,#00d4ff,#00ff88);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Thank You!</span>
       </h1>
-      <p style="font-size: 1.25rem; color: var(--text-muted); max-width: 800px; line-height: 1.6; margin-bottom: 32px;">
-        MIRAGE Junior demonstrates that proactive deception, behavioral threat scoring, and zero-delay containment can fundamentally invert the cybersecurity asymmetry.
+      <p style="font-size:1.15rem;color:var(--text-muted);max-width:820px;line-height:1.6;margin-bottom:28px;">
+        MIRAGE Shield transforms passive honeypots into multi-tenant active website defense—absorbing attacks, feeding synthetic decoy payloads, and isolating threats in real time.
       </p>
-
-      <div style="display: flex; gap: 20px; justify-content: center; margin-bottom: 36px;">
-        <a href="https://mirage-junior.vercel.app" target="_blank" class="btn btn-primary" style="padding: 12px 24px; font-size: 1rem;">
-          🌐 Open Live Dashboard Demo
-        </a>
-        <a href="https://github.com/Jaskaranbandral-07/mirage-junior" target="_blank" class="btn" style="padding: 12px 24px; font-size: 1rem;">
-          💻 View GitHub Codebase
-        </a>
+      <div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-bottom:32px;">
+        <a href="https://mirage-junior.vercel.app" target="_blank" class="btn btn-primary">🌐 Open Live MIRAGE Shield</a>
+        <a href="https://demotarget.vercel.app" target="_blank" class="btn">💳 Open NovaPay Demo Target</a>
+        <a href="https://github.com/Jaskaranbandral-07/mirage-junior" target="_blank" class="btn">💻 View GitHub Repository</a>
       </div>
-
-      <div style="font-size: 0.95rem; color: #64748b; line-height: 1.8;">
-        <strong>Project Lead:</strong> Jaskaran Bandral &nbsp;•&nbsp; <strong>Collaborator:</strong> Relish Sharma<br>
-        Department of Computer Science & Engineering • Cybersecurity Specialization<br>
-        <span style="color: var(--accent-cyan); font-family: 'Fira Code', monospace; font-size: 1.1rem; font-weight: bold;">We are now open for Evaluator Questions & Live Defense!</span>
+      <div style="font-size:0.95rem;color:#94a3b8;line-height:1.8;">
+        <strong>Team Leader:</strong> Jaskaran Bandral (@Jaskaranbandral-07) &nbsp;•&nbsp; <strong>Teammate:</strong> Relish Sharma (@2024A7R009)<br>
+        B.Tech Computer Science &amp; Engineering (Cyber Security)<br>
+        <span style="color:var(--accent-cyan);font-family:'Fira Code',monospace;font-weight:700;">Ready for Live Demonstration &amp; Evaluator Questions!</span>
       </div>
     </div>
-
   </main>
 
-  <!-- Footer Navigation -->
   <footer>
-    <div class="slide-indicator">
-      SLIDE <span id="current-slide">1</span> OF <span id="total-slides">8</span>
-    </div>
-
-    <div class="key-hint">
-      Use <kbd>←</kbd> <kbd>→</kbd> or <kbd>Space</kbd> to navigate &bull; <kbd>F</kbd> for Fullscreen
-    </div>
-
+    <div class="slide-indicator">SLIDE <span id="current-slide">1</span> OF <span id="total-slides">8</span></div>
+    <div class="key-hint">Use <kbd>←</kbd> <kbd>→</kbd> or <kbd>Space</kbd> to navigate &bull; <kbd>F</kbd> for Fullscreen</div>
     <div class="nav-buttons">
       <button class="btn" id="prev-btn" onclick="prevSlide()">❮ Previous</button>
       <button class="btn btn-primary" id="next-btn" onclick="nextSlide()">Next ❯</button>
@@ -828,89 +403,26 @@
   <script>
     let currentSlide = 1;
     const totalSlides = 8;
-
     function showSlide(n) {
       if (n < 1) n = 1;
       if (n > totalSlides) n = totalSlides;
-      
-      document.querySelectorAll('.slide').forEach((slide, idx) => {
-        slide.classList.remove('active');
-        if (idx + 1 === n) {
-          slide.classList.add('active');
-        }
-      });
-
+      document.querySelectorAll('.slide').forEach((s, i) => s.classList.toggle('active', i + 1 === n));
       currentSlide = n;
       document.getElementById('current-slide').textContent = currentSlide;
       document.getElementById('prev-btn').disabled = (currentSlide === 1);
       document.getElementById('next-btn').disabled = (currentSlide === totalSlides);
-      if (currentSlide === totalSlides) {
-        document.getElementById('next-btn').textContent = "Finished 🎉";
-      } else {
-        document.getElementById('next-btn').textContent = "Next ❯";
-      }
+      document.getElementById('next-btn').textContent = currentSlide === totalSlides ? "Finished 🎉" : "Next ❯";
     }
-
-    function nextSlide() {
-      if (currentSlide < totalSlides) {
-        showSlide(currentSlide + 1);
-      }
-    }
-
-    function prevSlide() {
-      if (currentSlide > 1) {
-        showSlide(currentSlide - 1);
-      }
-    }
-
-    // Keyboard navigation
+    function nextSlide() { if (currentSlide < totalSlides) showSlide(currentSlide + 1); }
+    function prevSlide() { if (currentSlide > 1) showSlide(currentSlide - 1); }
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
-        e.preventDefault();
-        nextSlide();
-      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
-        e.preventDefault();
-        prevSlide();
-      } else if (e.key === 'f' || e.key === 'F') {
-        if (!document.fullscreenElement) {
-          document.documentElement.requestFullscreen();
-        } else {
-          document.exitFullscreen();
-        }
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); nextSlide(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prevSlide(); }
+      else if (e.key === 'f' || e.key === 'F') {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+        else document.exitFullscreen();
       }
     });
-
-    // Mobile Touch Swipe Navigation
-    let touchStartX = 0;
-    let touchStartY = 0;
-    let touchEndX = 0;
-    let touchEndY = 0;
-
-    document.addEventListener('touchstart', (e) => {
-      touchStartX = e.changedTouches[0].screenX;
-      touchStartY = e.changedTouches[0].screenY;
-    }, { passive: true });
-
-    document.addEventListener('touchend', (e) => {
-      touchEndX = e.changedTouches[0].screenX;
-      touchEndY = e.changedTouches[0].screenY;
-      handleTouchSwipe();
-    }, { passive: true });
-
-    function handleTouchSwipe() {
-      const diffX = touchEndX - touchStartX;
-      const diffY = touchEndY - touchStartY;
-      // Trigger horizontal swipe only if movement is predominantly horizontal and > 35px
-      if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 35) {
-        if (diffX < 0) {
-          nextSlide(); // Swiped left -> Go to Next Slide
-        } else {
-          prevSlide(); // Swiped right -> Go to Previous Slide
-        }
-      }
-    }
-
-    // Initialize
     showSlide(1);
   </script>
 </body>

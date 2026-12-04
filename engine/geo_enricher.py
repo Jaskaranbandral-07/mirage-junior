@@ -21,7 +21,8 @@ class GeoEnricher:
         if os.getenv("VERCEL") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"):
             self.cache_file = "/tmp/geo_cache.json"
         else:
-            self.cache_file = os.path.join("database", "geo_cache.json")
+            base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            self.cache_file = os.path.join(base_dir, "database", "geo_cache.json")
         self.cache = self._load_cache()
         self.last_req = 0
         self.api_url = GEO_API_URL
@@ -63,7 +64,7 @@ class GeoEnricher:
 
         try:
             ip_obj = ipaddress.ip_address(ip_address)
-            if ip_obj.is_private or ip_obj.is_loopback:
+            if ip_obj.is_private or ip_obj.is_loopback or not ip_obj.is_global:
                 return {
                     "country": "Local",
                     "city": "Local",
@@ -82,14 +83,14 @@ class GeoEnricher:
             if now - cached_at < self.cache_duration:
                 return {k: v for k, v in entry.items() if k != '_cached_at'}
 
-        # Rate limit: max 45 req/min (1.33 sec per req)
+        # Never block interactive web requests with time.sleep() on rate limits
         if now - self.last_req < 1.35:
-            time.sleep(1.35 - (now - self.last_req))
+            return None
 
         try:
             url = self.api_url.format(ip=ip_address) if "{ip}" in self.api_url else f"{self.api_url}/{ip_address}"
-            resp = requests.get(url, timeout=5)
             self.last_req = time.time()
+            resp = requests.get(url, timeout=0.9)
             if resp.status_code == 200:
                 data = resp.json()
                 if data.get("status") == "success":
@@ -108,7 +109,3 @@ class GeoEnricher:
         except Exception:
             pass
         return None
-
-    def enrich_ip(self, ip_address):
-        """Fetches IP info from ip-api.com with rate limiting and caching."""
-        return self.lookup(ip_address)

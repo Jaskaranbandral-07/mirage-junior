@@ -6,19 +6,19 @@
 <!-- Customer Workspace Header Banner -->
 <div class="card full-width" style="margin-bottom: 20px; border-left: 4px solid var(--neon-cyan);">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
-        <div style="display: flex; align-items: center; gap: 14px;">
+        <div style="display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 260px;">
             <img src="{{ url_for('static', filename='img/mirage-shield-logo.png') }}?v=2" alt="MIRAGE Shield"
-                 style="width: 50px; height: 50px; border-radius: 12px; border: 1px solid rgba(0,212,255,0.45); object-fit: cover;">
-            <div>
-                <h3 style="color: var(--neon-cyan); margin-bottom: 4px;">
+                 style="width: 50px; height: 50px; border-radius: 12px; border: 1px solid rgba(0,212,255,0.45); object-fit: cover; flex-shrink: 0;">
+            <div style="min-width: 0; flex: 1;">
+                <h3 style="color: var(--neon-cyan); margin-bottom: 4px; overflow-wrap: anywhere;">
                     {{ site.domain }} — Personal Shield Workspace
                     {% if customer_mode %}
                     <span class="badge badge-scanner" style="margin-left: 8px;">CUSTOMER VIEW</span>
                     {% endif %}
                 </h3>
-                <p style="font-size: 0.82rem; color: var(--text-muted);">
+                <p style="font-size: 0.82rem; color: var(--text-muted); overflow-wrap: anywhere; word-break: break-word;">
                     Owner: <strong style="color: var(--text-bright);">{{ site.owner_name }}</strong> &bull;
-                    Origin: <code style="color: var(--neon-green);">{{ site.target_url }}</code> &bull;
+                    Origin: <code style="color: var(--neon-green); overflow-wrap: anywhere;">{{ site.target_url }}</code> &bull;
                     Workspace ID: <code>{{ site.site_id }}</code>
                 </p>
             </div>
@@ -42,9 +42,9 @@
     </div>
 
     <!-- Credentials / API Key Strip -->
-    <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 0.82rem;">
+    <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 0.82rem; min-width: 0;">
         <span style="color: var(--text-muted);">Backend Site API Key:</span>
-        <code id="site-api-key" data-full="{{ site.api_key }}" style="background: var(--bg-darker); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); color: var(--neon-green);">
+        <code id="site-api-key" data-full="{{ site.api_key }}" style="background: var(--bg-darker); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); color: var(--neon-green); max-width: 100%; overflow-wrap: anywhere; word-break: break-all;">
             {{ site.api_key[:14] }}••••••••••••••••
         </code>
         <button onclick="toggleApiKey()" class="btn" style="padding: 4px 10px; font-size: 0.75rem; background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--border);">Reveal / Copy Key</button>
@@ -52,7 +52,7 @@
             <i class="fa-solid fa-download"></i> Export Site CSV
         </a>
     </div>
-    <div id="site-toast" style="display:none; margin-top: 10px; padding: 8px 12px; border-radius: 6px; background: rgba(0,255,65,0.1); border: 1px solid rgba(0,255,65,0.35); color: var(--neon-green); font-size: 0.82rem;"></div>
+    <div id="site-toast" style="display:none; margin-top: 10px; padding: 8px 12px; border-radius: 6px; background: rgba(0,255,65,0.1); border: 1px solid rgba(0,255,65,0.35); color: var(--neon-green); font-size: 0.82rem; overflow-wrap: anywhere; word-break: break-word;"></div>
 </div>
 
 <!-- 5 Isolated Site Metric Cards -->
@@ -100,7 +100,7 @@
                 <i class="fa-solid fa-download"></i> Node SDK (.js)
             </a>
         </div>
-        <pre id="sdk-code-box" style="background: var(--bg-darker); border: 1px solid var(--border); border-radius: 6px; padding: 12px; font-size: 0.76rem; color: var(--neon-green); overflow-x: auto; line-height: 1.45;">from mirage_shield.sdk.python_shield import protect_flask_app
+        <pre id="sdk-code-box" class="sdk-pre" style="margin-bottom: 0; line-height: 1.45;">from mirage_shield.sdk.python_shield import protect_flask_app
 
 protect_flask_app(
     app,
@@ -123,7 +123,7 @@ protect_flask_app(
             <button onclick="testAbsorb('traversal')" class="btn btn-primary" style="font-size: 0.78rem;"><i class="fa-solid fa-folder-tree"></i> Traversal Bait</button>
             <button onclick="testAbsorb('cred_trap')" class="btn" style="font-size: 0.78rem; background: rgba(0,255,65,0.14); color: var(--neon-green); border: 1px solid rgba(0,255,65,0.35);"><i class="fa-solid fa-key"></i> Cred Login Trap</button>
         </div>
-        <pre id="fake-preview-box" style="background: var(--bg-darker); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-size: 0.74rem; color: var(--neon-cyan); max-height: 150px; overflow: auto;">Click any probe button above to inspect the useless synthetic data fed to attackers...</pre>
+        <pre id="fake-preview-box" style="background: var(--bg-darker); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-size: 0.74rem; color: var(--neon-cyan); max-height: 150px; overflow: auto; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;">Click any probe button above to inspect the useless synthetic data fed to attackers...</pre>
     </div>
 </div>
 
@@ -164,6 +164,7 @@ protect_flask_app(
 <div class="tables-grid">
     <div class="table-card">
         <h3><i class="fa-solid fa-shield-virus"></i> Attacks Absorbed on {{ site.domain }}</h3>
+        <div class="table-responsive">
         <table>
             <thead>
                 <tr><th>Time</th><th>IP</th><th>Event</th><th>MITRE</th><th>Score</th><th>Method &amp; Code</th></tr>
@@ -187,10 +188,12 @@ protect_flask_app(
                 {% endfor %}
             </tbody>
         </table>
+        </div>
     </div>
 
     <div class="table-card">
         <h3><i class="fa-solid fa-key"></i> Trap Credentials Captured</h3>
+        <div class="table-responsive">
         <table>
             <thead>
                 <tr><th>Time</th><th>IP</th><th>Username</th><th>Password</th></tr>
@@ -208,6 +211,7 @@ protect_flask_app(
                 {% endfor %}
             </tbody>
         </table>
+        </div>
     </div>
 </div>
 {% endblock %}
@@ -490,7 +494,12 @@ async function refreshSiteDashboard(forceServer = false) {
     _refreshInFlight = true;
     const seq = ++_refreshSeq;
     try {
-        const res = await fetch(`/api/site/${encodeURIComponent(SITE_ID)}/stats?target=${encodeURIComponent(SITE_TARGET_URL)}`, { cache: 'no-store' });
+        const recoverQs = new URLSearchParams({
+            target: SITE_TARGET_URL || '',
+            owner: SITE_OWNER || 'Customer',
+            key: SITE_DASHBOARD_KEY || '',
+        }).toString();
+        const res = await fetch(`/api/site/${encodeURIComponent(SITE_ID)}/stats?${recoverQs}`, { cache: 'no-store' });
         const data = await res.json();
         if (seq !== _refreshSeq || !data || data.error) return;
 
@@ -501,7 +510,7 @@ async function refreshSiteDashboard(forceServer = false) {
         // Protect against stale cold serverless container downgrading persisted state
         if (!forceServer && cached && cachedTotal > serverTotal && window.MirageSiteSync) {
             await window.MirageSiteSync.ensureHydrated(true);
-            const retryRes = await fetch(`/api/site/${encodeURIComponent(SITE_ID)}/stats?target=${encodeURIComponent(SITE_TARGET_URL)}`, { cache: 'no-store' });
+            const retryRes = await fetch(`/api/site/${encodeURIComponent(SITE_ID)}/stats?${recoverQs}`, { cache: 'no-store' });
             const retryData = await retryRes.json().catch(() => null);
             if (retryData && !retryData.error && Number(retryData.total_hits || 0) >= serverTotal) {
                 if (Number(retryData.total_hits || 0) > 0 || cachedTotal === 0) {
@@ -579,10 +588,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         applySiteDashboardData(instantSnap);
     }
 
+    const tasks = [refreshSiteDashboard()];
     if (window.MirageSiteSync && window.MirageSiteSync.ensureHydrated) {
-        await window.MirageSiteSync.ensureHydrated();
+        tasks.push(window.MirageSiteSync.ensureHydrated());
     }
-    await refreshSiteDashboard();
+    const [, h] = await Promise.all(tasks);
+    if (h && h.restored) {
+        await refreshSiteDashboard(true);
+    }
 
     setInterval(() => {
         if (!document.hidden) refreshSiteDashboard();

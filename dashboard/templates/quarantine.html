@@ -15,6 +15,7 @@
 
 <div class="card full-width">
     <h3>Active Quarantines</h3>
+    <div class="table-responsive">
     <table class="data-table">
         <thead>
             <tr>
@@ -45,10 +46,12 @@
             {% endif %}
         </tbody>
     </table>
+    </div>
 </div>
 
 <div class="card full-width" style="margin-top: 20px;">
     <h3>Quarantine History</h3>
+    <div class="table-responsive">
     <table class="data-table">
         <thead>
             <tr>
@@ -75,6 +78,7 @@
             {% endif %}
         </tbody>
     </table>
+    </div>
 </div>
 {% endblock %}
 {% block scripts %}
@@ -146,13 +150,20 @@ function unblockIP(ip, siteId) {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+    const tasks = [refreshQuarantineFeed()];
     if (window.MirageSiteSync && window.MirageSiteSync.ensureHydrated) {
-        await window.MirageSiteSync.ensureHydrated();
+        tasks.push(window.MirageSiteSync.ensureHydrated());
+    }
+    const [, h] = await Promise.all(tasks);
+    if (h && h.restored) {
         await refreshQuarantineFeed();
     }
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) refreshQuarantineFeed();
     });
+    setInterval(() => {
+        if (!document.hidden) refreshQuarantineFeed();
+    }, 5000);
 });
 </script>
 {% endblock %}

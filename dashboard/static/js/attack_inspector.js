@@ -136,36 +136,37 @@ def _fake_env_response(self, domain: str):
 
         overlay = document.createElement('div');
         overlay.id = 'attack-inspector-modal';
-        overlay.style.cssText = 'position:fixed;inset:0;z-index:2000;background:rgba(5,9,17,0.72);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:18px;';
+        overlay.className = 'aim-overlay';
+        overlay.style.display = 'none';
         overlay.innerHTML = `
-            <div style="background:var(--card-bg);border:1px solid var(--border);border-radius:14px;max-width:860px;width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,0.45);">
-                <div style="padding:16px 22px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:12px;">
-                    <div>
-                        <div style="font-size:0.75rem;color:var(--neon-cyan);font-weight:700;letter-spacing:0.6px;text-transform:uppercase;">MIRAGE Shield Execution Trace</div>
-                        <h3 id="aim-title" style="margin:2px 0 0;color:var(--text-bright);font-size:1.1rem;"></h3>
+            <div class="aim-dialog" role="dialog" aria-modal="true" aria-labelledby="aim-title">
+                <div class="aim-header">
+                    <div class="aim-title-wrap">
+                        <div class="aim-eyebrow">MIRAGE Shield Execution Trace</div>
+                        <h3 id="aim-title" class="aim-title"></h3>
                     </div>
-                    <button id="aim-close-btn" style="background:var(--bg-dark);color:var(--text-bright);border:1px solid var(--border);border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700;">&times; Close</button>
+                    <button id="aim-close-btn" type="button" class="aim-close-btn">&times; Close</button>
                 </div>
 
-                <div id="aim-badges" style="padding:12px 22px;background:var(--bg-dark);border-bottom:1px solid var(--border);display:flex;gap:10px;flex-wrap:wrap;font-size:0.78rem;"></div>
+                <div id="aim-badges" class="aim-badges"></div>
 
-                <div style="padding:10px 22px 0;border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;">
-                    <button class="btn btn-primary aim-tab" data-tab="flow" style="padding:6px 14px;font-size:0.8rem;">1. Method &amp; How It Worked</button>
-                    <button class="btn aim-tab" data-tab="code" style="padding:6px 14px;font-size:0.8rem;background:var(--bg-dark);color:var(--text-muted);border:1px solid var(--border);">2. Python Code Executed</button>
-                    <button class="btn aim-tab" data-tab="payload" style="padding:6px 14px;font-size:0.8rem;background:var(--bg-dark);color:var(--text-muted);border:1px solid var(--border);">3. Captured Request &amp; Response</button>
+                <div class="aim-tabs">
+                    <button type="button" class="btn btn-primary aim-tab active" data-tab="flow">1. Method &amp; How It Worked</button>
+                    <button type="button" class="btn aim-tab" data-tab="code">2. Python Code Executed</button>
+                    <button type="button" class="btn aim-tab" data-tab="payload">3. Captured Request &amp; Response</button>
                 </div>
 
-                <div style="padding:18px 22px;overflow-y:auto;flex:1;">
+                <div id="aim-body" class="aim-body">
                     <div id="aim-panel-flow"></div>
                     <div id="aim-panel-code" style="display:none;">
-                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                            <span id="aim-sig" style="font-size:0.8rem;color:var(--neon-yellow);font-family:monospace;"></span>
-                            <button id="aim-copy-code" class="btn" style="padding:4px 10px;font-size:0.75rem;background:rgba(0,255,65,0.12);color:var(--neon-green);border:1px solid rgba(0,255,65,0.35);">Copy Code</button>
+                        <div class="aim-code-head">
+                            <span id="aim-sig" class="aim-sig"></span>
+                            <button id="aim-copy-code" type="button" class="btn aim-copy-btn">Copy Code</button>
                         </div>
-                        <pre id="aim-code-pre" style="margin:0;padding:14px;background:var(--bg-darker);border:1px solid var(--border);border-radius:8px;color:var(--neon-green);font-size:0.78rem;line-height:1.5;overflow-x:auto;"></pre>
+                        <pre id="aim-code-pre" class="aim-pre aim-pre-code"></pre>
                     </div>
                     <div id="aim-panel-payload" style="display:none;">
-                        <pre id="aim-payload-pre" style="margin:0;padding:14px;background:var(--bg-darker);border:1px solid var(--border);border-radius:8px;color:var(--neon-cyan);font-size:0.78rem;line-height:1.5;overflow-x:auto;white-space:pre-wrap;"></pre>
+                        <pre id="aim-payload-pre" class="aim-pre aim-pre-payload"></pre>
                     </div>
                 </div>
             </div>
@@ -200,9 +201,7 @@ def _fake_env_response(self, domain: str):
         overlay.querySelectorAll('.aim-tab').forEach((b) => {
             const active = b.dataset.tab === tabName;
             b.classList.toggle('btn-primary', active);
-            b.style.background = active ? '' : 'var(--bg-dark)';
-            b.style.color = active ? '' : 'var(--text-muted)';
-            b.style.border = active ? '' : '1px solid var(--border)';
+            b.classList.toggle('active', active);
         });
         overlay.querySelector('#aim-panel-flow').style.display = tabName === 'flow' ? 'block' : 'none';
         overlay.querySelector('#aim-panel-code').style.display = tabName === 'code' ? 'block' : 'none';
@@ -230,30 +229,30 @@ def _fake_env_response(self, domain: str):
             <span class="badge badge-scanner">Event: ${esc(ev.event_type || 'shield')}</span>
             <span class="badge badge-suspicious">MITRE: ${esc(ev.mitre_id || 'N/A')}</span>
             <span class="badge ${score >= 25 ? 'badge-critical' : 'badge-active'}">Score: ${score}/100 ${score >= 25 ? '(Auto-Quarantined)' : ''}</span>
-            <span style="padding:4px 9px;background:var(--card-bg);border:1px solid var(--border);border-radius:6px;color:var(--neon-cyan);font-family:monospace;">IP: ${esc(ev.ip_address || '-')}</span>
-            <span style="padding:4px 9px;background:var(--card-bg);border:1px solid var(--border);border-radius:6px;color:var(--text-bright);font-family:monospace;">${esc(methodUsed)} ${esc(targetPath)}</span>
+            <span class="aim-pill aim-pill-cyan">IP: ${esc(ev.ip_address || '-')}</span>
+            <span class="aim-pill">${esc(methodUsed)} ${esc(targetPath)}</span>
         `;
 
         const stepsHtml = profile.explanation.map((line, i) => `
-            <div style="display:flex;gap:12px;align-items:flex-start;padding:10px 12px;background:var(--bg-dark);border:1px solid var(--border);border-radius:8px;margin-bottom:8px;">
-                <span style="min-width:24px;height:24px;border-radius:999px;background:rgba(0,212,255,0.16);color:var(--neon-cyan);display:grid;place-items:center;font-weight:800;font-size:0.78rem;">${i + 1}</span>
-                <div style="color:var(--text-main);font-size:0.86rem;line-height:1.45;">${esc(line)}</div>
+            <div class="aim-step-row">
+                <span class="aim-step-num">${i + 1}</span>
+                <div class="aim-step-text">${esc(line)}</div>
             </div>
         `).join('');
 
         overlay.querySelector('#aim-panel-flow').innerHTML = `
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:14px;">
-                <div style="background:var(--bg-dark);border:1px solid var(--border);border-radius:8px;padding:10px;">
-                    <div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;">Runtime Source</div>
-                    <div style="color:var(--neon-green);font-family:monospace;font-size:0.85rem;margin-top:3px;">${esc(sourceLayer)}</div>
+            <div class="aim-meta-grid">
+                <div class="aim-meta-card">
+                    <div class="aim-meta-label">Runtime Source</div>
+                    <div class="aim-meta-value aim-meta-green">${esc(sourceLayer)}</div>
                 </div>
-                <div style="background:var(--bg-dark);border:1px solid var(--border);border-radius:8px;padding:10px;">
-                    <div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;">Defense Function Called</div>
-                    <div style="color:var(--neon-cyan);font-family:monospace;font-size:0.82rem;margin-top:3px;">${esc(defenseFn)}</div>
+                <div class="aim-meta-card">
+                    <div class="aim-meta-label">Defense Function Called</div>
+                    <div class="aim-meta-value aim-meta-cyan">${esc(defenseFn)}</div>
                 </div>
-                <div style="background:var(--bg-dark);border:1px solid var(--border);border-radius:8px;padding:10px;">
-                    <div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;">Fake Data Served</div>
-                    <div style="color:var(--neon-yellow);font-family:monospace;font-size:0.85rem;margin-top:3px;">${esc(fakeCount)} decoy records</div>
+                <div class="aim-meta-card">
+                    <div class="aim-meta-label">Fake Data Served</div>
+                    <div class="aim-meta-value aim-meta-yellow">${esc(fakeCount)} decoy records</div>
                 </div>
             </div>
             ${stepsHtml}
@@ -274,6 +273,8 @@ def _fake_env_response(self, domain: str):
         }, null, 2);
 
         switchTab(overlay, 'flow');
+        const bodyEl = overlay.querySelector('#aim-body');
+        if (bodyEl) bodyEl.scrollTop = 0;
         overlay.style.display = 'flex';
     }
 

@@ -6,12 +6,12 @@
 {% set is_cloned = shield_stats.clone_status and shield_stats.clone_status.mode and shield_stats.clone_status.mode != 'uninitialized' %}
 <!-- Top Target Control & Website Cloner -->
 <div class="card full-width" style="margin-bottom: 20px;">
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
-        <div style="display: flex; align-items: center; gap: 14px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 16px;">
+        <div style="display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 320px;">
             <img src="{{ url_for('static', filename='img/mirage-shield-logo.png') }}?v=2" alt="MIRAGE Shield"
-                 style="width: 52px; height: 52px; border-radius: 12px; border: 1px solid rgba(0, 212, 255, 0.4); box-shadow: 0 0 14px rgba(0, 212, 255, 0.22); object-fit: cover;">
-            <div>
-                <h3 style="margin-bottom: 4px; color: var(--neon-cyan);">
+                 style="width: 52px; height: 52px; border-radius: 12px; border: 1px solid rgba(0, 212, 255, 0.4); box-shadow: 0 0 14px rgba(0, 212, 255, 0.22); object-fit: cover; flex-shrink: 0;">
+            <div style="min-width: 0; flex: 1;">
+                <h3 style="margin-bottom: 4px; color: var(--neon-cyan); overflow-wrap: anywhere;">
                     Deception-as-a-Service Cloner (Port :8443)
                 </h3>
                 <p style="font-size: 0.85rem; color: var(--text-muted);">
@@ -19,7 +19,7 @@
                 </p>
             </div>
         </div>
-        <div style="display: flex; gap: 10px; align-items: center;">
+        <div style="display: flex; gap: 10px; align-items: center; flex-shrink: 0;">
             <a id="preview-clone-link"
                href="{{ '/portal/' ~ shield_stats.clone_status.domain if is_cloned else '#' }}"
                {% if is_cloned %}target="_blank"{% endif %}
@@ -37,7 +37,7 @@
         <input type="text" id="shield-target-input"
                value="{{ shield_stats.target_url if is_cloned else '' }}"
                placeholder="Enter website URL to clone &amp; protect (e.g. https://your-startup.com)"
-               style="flex: 1; min-width: 260px; padding: 10px 14px; background: var(--bg-dark); border: 1px solid var(--border); border-radius: 6px; color: var(--text-bright);">
+               style="flex: 1 1 240px; min-width: 0; padding: 10px 14px; background: var(--bg-dark); border: 1px solid var(--border); border-radius: 6px; color: var(--text-bright);">
         <button onclick="cloneTargetSite()" class="btn btn-primary" id="btnCloneSite">
             <i class="fa-solid fa-clone"></i> Clone &amp; Protect Website
         </button>
@@ -45,7 +45,7 @@
 
     <!-- Active Cloner Status Bar -->
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border);">
-        <div style="font-size: 0.85rem; color: var(--text-muted);">
+        <div style="font-size: 0.85rem; color: var(--text-muted); min-width: 0; overflow-wrap: anywhere; word-break: break-word;">
             Active Origin: <strong id="shield-target-label" style="color: var(--neon-green);">{{ shield_stats.target_url if is_cloned else 'None (Clone a website to activate)' }}</strong>
             &nbsp;|&nbsp; Clone Mode: <span class="tag" id="shield-mode-label">{{ shield_stats.clone_status.mode }}</span>
         </div>
@@ -213,10 +213,11 @@ function refreshShieldData() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-    if (window.MirageSiteSync && window.MirageSiteSync.ensureHydrated) {
-        await window.MirageSiteSync.ensureHydrated();
-    }
     refreshShieldData();
+    if (window.MirageSiteSync && window.MirageSiteSync.ensureHydrated) {
+        const h = await window.MirageSiteSync.ensureHydrated();
+        if (h && h.restored) refreshShieldData();
+    }
     setInterval(() => {
         if (!document.hidden) refreshShieldData();
     }, 4000);

@@ -1,6 +1,6 @@
 import json
 import logging
-from config.settings import SCORING_RULES_FILE, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, QUARANTINE_THRESHOLD
+from config.settings import SCORING_RULES_FILE, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
 import config.settings as settings_cfg
 
 from database.db_manager import DatabaseManager

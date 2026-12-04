@@ -6,7 +6,6 @@ and main Dashboard /shield integration.
 
 import os
 import sys
-import json
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -801,6 +800,107 @@ def test_theme_switcher_and_persistence_scripts_rendered(isolated_shield):
     assert theme_js.status_code == 200
     assert b"startViewTransition" in theme_js.data
     assert b"mirage:themechange" in theme_js.data
+
+
+def test_cross_device_share_link_and_cloud_recovery(isolated_shield, monkeypatch):
+    """Verify customer share links auto-recover across fresh containers/phones and Cloud KV hydrates sites."""
+    from dashboard.app import create_app
+    from database import cloud_sync
+    from database.db_manager import DatabaseManager
+    from mirage_shield import shield_proxy
+
+    shield, _ = isolated_shield
+    shield_proxy._shared_shield_instance = shield
+    app = create_app()
+    client = app.test_client()
+
+    reg = client.post(
+        "/api/sites/register",
+        json={"target_url": "https://phone-sync-demo.io", "owner_name": "Phone Demo Corp"},
+    ).get_json()
+    sid = reg["site_id"]
+    share_url = reg["share_url"]
+    assert "&target=" in share_url and "&owner=" in share_url
+    assert client.post(f"/api/site/{sid}/test-absorb", json={"kind": "rce"}, headers={"X-MIRAGE-Client-IP": "198.51.100.91"}).status_code == 200
+
+    snapshot = client.get("/api/state/export").get_json()["state"]
+
+    # Simulate opening customer share_url on a cold serverless container / phone
+    conn = DatabaseManager().get_connection()
+    for tbl in ("sites", "events", "attackers", "site_attackers", "credentials", "quarantine_log", "honeytoken_triggers"):
+        conn.execute(f"DELETE FROM {tbl}")
+    conn.commit()
+    conn.close()
+
+    rel_share = share_url.replace("http://localhost", "")
+    recovered = client.get(rel_share)
+    assert recovered.status_code == 200
+    assert b"phone-sync-demo.io" in recovered.data
+    assert b"Phone Demo Corp" in recovered.data
+
+    # Once recovered, a wrong key must still be blocked
+    assert client.get(f"/site/{sid}?key=invalid_token").status_code == 403
+
+    # Wipe DB again and verify optional Cloud KV auto-hydrates on /api/sites
+    conn = DatabaseManager().get_connection()
+    for tbl in ("sites", "events", "attackers", "site_attackers", "credentials", "quarantine_log", "honeytoken_triggers"):
+        conn.execute(f"DELETE FROM {tbl}")
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setattr(cloud_sync, "is_configured", lambda: True)
+    monkeypatch.setattr(cloud_sync, "pull_state", lambda: snapshot)
+    monkeypatch.setattr(cloud_sync, "push_state", lambda st: True)
+
+    hydrated = client.get("/api/sites").get_json()
+    assert hydrated["cloud_sync_enabled"] is True
+    assert len(hydrated["sites"]) == 1
+    assert hydrated["sites"][0]["domain"] == "phone-sync-demo.io"
+    assert hydrated["sites"][0]["total_absorbed"] == 1
+
+    # Even if in-memory shield.stats resets to 0 on a cold container, /api/shield/stats reflects DB hits
+    shield.stats = {k: 0 for k in shield.stats}
+    sh_stats = client.get("/api/shield/stats").get_json()
+    assert sh_stats["total_requests"] >= 1
+    assert sh_stats["redirected"] >= 1
+    assert sh_stats["blocked"] >= 1
+
+
+def test_responsive_mobile_modal_and_sync_assets(isolated_shield):
+    """Verify mobile viewport, wrapped tables, popup overflow fixes, and #sync= scripts exist."""
+    from dashboard.app import create_app
+    from mirage_shield import shield_proxy
+
+    shield, _ = isolated_shield
+    shield_proxy._shared_shield_instance = shield
+    client = create_app().test_client()
+
+    sites_res = client.get("/sites")
+    assert sites_res.status_code == 200
+    assert b"user-scalable=no" not in sites_res.data
+    assert b"openCrossDeviceSyncModal" in sites_res.data
+    assert b"sync-devices-modal" in sites_res.data
+    assert b"sites-grid" in sites_res.data
+    assert b'media="print" onload="this.media=\'all\'"' in sites_res.data
+
+    for route in ("/attacks", "/quarantine", "/attacker/198.51.100.1"):
+        page = client.get(route)
+        assert page.status_code == 200
+        assert b"table-responsive" in page.data
+
+    assert client.get("/extension").status_code == 200
+
+    css_data = client.get("/static/css/style.css").data
+    for marker in (b".aim-dialog", b".aim-meta-value", b".aim-pre", b".table-responsive", b".sites-grid", b"100dvh"):
+        assert marker in css_data
+
+    ins_js = client.get("/static/js/attack_inspector.js").data
+    for marker in (b"aim-overlay", b"aim-meta-grid", b"aim-step-text", b"aim-pre"):
+        assert marker in ins_js
+
+    sync_js = client.get("/static/js/site_sync.js").data
+    for marker in (b"buildSyncLink", b"importSyncFromHash", b"importSyncPayload"):
+        assert marker in sync_js
 
 
 

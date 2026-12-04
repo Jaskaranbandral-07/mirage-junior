@@ -264,18 +264,6 @@ class DatabaseManager:
         conn.close()
         return [dict(row) for row in rows]
 
-    def get_all_attackers(self, site_id=None):
-        conn = self.get_connection()
-        conn.row_factory = sqlite3.Row
-        c = conn.cursor()
-        if site_id and site_id != "global":
-            c.execute("SELECT * FROM site_attackers WHERE site_id = ? ORDER BY last_seen DESC", (site_id,))
-        else:
-            c.execute("SELECT * FROM attackers ORDER BY last_seen DESC")
-        rows = c.fetchall()
-        conn.close()
-        return [dict(row) for row in rows]
-
     def update_threat_score(self, ip_address, score, classification, site_id="global"):
         conn = self.get_connection()
         c = conn.cursor()
@@ -519,33 +507,6 @@ class DatabaseManager:
             "active_quarantines": active_quarantines,
             "honeytokens": honeytokens,
         }
-
-    def get_recent_events(self, limit=50, site_id=None):
-        conn = self.get_connection()
-        conn.row_factory = sqlite3.Row
-        c = conn.cursor()
-        if site_id and site_id != "global":
-            c.execute("SELECT * FROM events WHERE site_id = ? ORDER BY timestamp DESC LIMIT ?", (site_id, limit))
-        else:
-            c.execute("SELECT * FROM events ORDER BY timestamp DESC LIMIT ?", (limit,))
-        rows = c.fetchall()
-        conn.close()
-        return [dict(row) for row in rows]
-
-    def get_top_attackers(self, limit=10, site_id=None):
-        conn = self.get_connection()
-        conn.row_factory = sqlite3.Row
-        c = conn.cursor()
-        if site_id and site_id != "global":
-            c.execute("SELECT * FROM site_attackers WHERE site_id = ? ORDER BY threat_score DESC LIMIT ?", (site_id, limit))
-        else:
-            c.execute("SELECT * FROM attackers ORDER BY threat_score DESC LIMIT ?", (limit,))
-        rows = c.fetchall()
-        conn.close()
-        return [dict(row) for row in rows]
-
-    def get_attack_timeline_data(self):
-        return self.get_recent_events()
 
     # ═══════════════════════════════════════════════════
     # Serverless / Cross-Session Full State Snapshot Sync

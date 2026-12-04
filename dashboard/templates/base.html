@@ -2,15 +2,18 @@
 <html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>{% block title %}MIRAGE Shield — Deception WAF &amp; SOC{% endblock %}</title>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <script>
         (function(){try{var t=localStorage.getItem('mirage_theme_v1');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();
     </script>
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/mirage-junior-favicon.png') }}?v=3">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=5">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=6">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
 </head>
 <body>
     <!-- Mobile Cyber Top App-Bar (Visible on phones) -->
@@ -249,8 +252,8 @@
         });
     </script>
     <script src="{{ url_for('static', filename='js/theme_switcher.js') }}?v=1"></script>
-    <script src="{{ url_for('static', filename='js/site_sync.js') }}?v=2"></script>
-    <script src="{{ url_for('static', filename='js/attack_inspector.js') }}?v=2"></script>
+    <script src="{{ url_for('static', filename='js/site_sync.js') }}?v=3"></script>
+    <script src="{{ url_for('static', filename='js/attack_inspector.js') }}?v=3"></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

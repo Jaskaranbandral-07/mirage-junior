@@ -22,7 +22,7 @@ from flask import (
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import mirage_shield.config as shield_cfg
-from mirage_shield.traffic_analyzer import TrafficAnalyzer, ALLOW, REDIRECT, BLOCK
+from mirage_shield.traffic_analyzer import TrafficAnalyzer, REDIRECT, BLOCK
 from mirage_shield.honeypot_injector import HoneypotInjector
 from mirage_shield.site_cloner import SiteCloner
 from mirage_shield.synthetic_deception import SyntheticDeceptionEngine
@@ -115,18 +115,6 @@ class ShieldProxy:
                 cloner = SiteCloner(target_url, clone_dir=self.cloner.clone_dir)
                 self.cloners[domain] = cloner
             return cloner
-
-    def resolve_site_id(self, domain: str = None) -> str:
-        """Resolve a domain to its multi-tenant site_id if registered."""
-        if not self.db_manager or not domain:
-            return self.active_site_id or "global"
-        try:
-            site = self.db_manager.get_site_by_domain(domain)
-            if site:
-                return site["site_id"]
-        except Exception:
-            pass
-        return self.active_site_id or "global"
 
     def _init_backend_integrations(self):
         """Attach MIRAGE Junior DatabaseManager, ScoringEngine, QuarantineManager safely."""

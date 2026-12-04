@@ -14,7 +14,14 @@
                 Register any website to generate its isolated personal dashboard, private customer link, backend SDK API key, and deception clone.
             </p>
         </div>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            {% if cloud_sync_enabled %}
+            <span class="badge badge-scanner" style="padding: 6px 10px;"><i class="fa-solid fa-cloud"></i> Auto-Sync On</span>
+            {% endif %}
+            <button type="button" onclick="openCrossDeviceSyncModal()" class="btn"
+                    style="background: rgba(0,212,255,0.12); color: var(--neon-cyan); border: 1px solid rgba(0,212,255,0.35);">
+                <i class="fa-solid fa-mobile-screen-button"></i> Sync Devices
+            </button>
             <a href="/api/extension/download" download="mirage-shield-extension.zip" class="btn"
                style="text-decoration: none; background: rgba(0,255,65,0.12); color: var(--neon-green); border: 1px solid rgba(0,255,65,0.35);">
                 <i class="fa-solid fa-puzzle-piece"></i> Download Extension
@@ -24,30 +31,30 @@
 
     <div style="display: flex; gap: 10px; flex-wrap: wrap;">
         <input type="text" id="new-site-url" placeholder="https://customer-startup.com"
-               style="flex: 2; min-width: 240px; padding: 10px 14px; background: var(--bg-dark); border: 1px solid var(--border); border-radius: 6px; color: var(--text-bright);">
+               style="flex: 2 1 220px; min-width: 0; padding: 10px 14px; background: var(--bg-dark); border: 1px solid var(--border); border-radius: 6px; color: var(--text-bright);">
         <input type="text" id="new-site-owner" placeholder="Owner / Company Name (optional)"
-               style="flex: 1; min-width: 180px; padding: 10px 14px; background: var(--bg-dark); border: 1px solid var(--border); border-radius: 6px; color: var(--text-bright);">
-        <button onclick="registerCustomerSite()" id="btnRegisterSite" class="btn btn-primary">
+               style="flex: 1 1 170px; min-width: 0; padding: 10px 14px; background: var(--bg-dark); border: 1px solid var(--border); border-radius: 6px; color: var(--text-bright);">
+        <button onclick="registerCustomerSite()" id="btnRegisterSite" class="btn btn-primary" style="flex: 0 1 auto; justify-content: center;">
             <i class="fa-solid fa-plus"></i> Create Dedicated Dashboard
         </button>
     </div>
-    <div id="sites-feedback" style="display:none; margin-top: 12px; padding: 10px 14px; border-radius: 6px; background: rgba(0,255,65,0.1); border: 1px solid rgba(0,255,65,0.3); color: var(--neon-green); font-size: 0.85rem;"></div>
+    <div id="sites-feedback" style="display:none; margin-top: 12px; padding: 10px 14px; border-radius: 6px; background: rgba(0,255,65,0.1); border: 1px solid rgba(0,255,65,0.3); color: var(--neon-green); font-size: 0.85rem; overflow-wrap: anywhere;"></div>
 </div>
 
 <!-- Registered Customer Sites Grid -->
-<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px;" id="sites-grid">
+<div class="sites-grid" id="sites-grid">
     {% for s in sites %}
     <div class="card" style="display: flex; flex-direction: column; gap: 12px; border-top: 3px solid var(--neon-cyan);">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
-            <div>
-                <h3 style="color: var(--text-bright); font-size: 1.05rem; margin-bottom: 3px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">
+            <div style="min-width: 0; flex: 1;">
+                <h3 style="color: var(--text-bright); font-size: 1.05rem; margin-bottom: 3px; overflow-wrap: anywhere;">
                     <i class="fa-solid fa-globe" style="color: var(--neon-cyan);"></i> {{ s.domain }}
                 </h3>
-                <div style="font-size: 0.78rem; color: var(--text-muted);">
+                <div style="font-size: 0.78rem; color: var(--text-muted); overflow-wrap: anywhere;">
                     Owner: <strong style="color: var(--text-main);">{{ s.owner_name }}</strong> &bull; ID: <code>{{ s.site_id }}</code>
                 </div>
             </div>
-            <span class="badge badge-scanner" style="white-space: nowrap;">SHIELD ACTIVE</span>
+            <span class="badge badge-scanner" style="white-space: nowrap; flex-shrink: 0;">SHIELD ACTIVE</span>
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: var(--bg-dark); border: 1px solid var(--border); border-radius: 8px; padding: 10px; text-align: center;">
@@ -70,8 +77,8 @@
         </div>
 
         <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto;">
-            <a href="/site/{{ s.site_id }}" class="btn btn-primary" style="flex: 1; text-align: center; text-decoration: none;">
-                <i class="fa-solid fa-gauge-high"></i> Open Personal Dashboard
+            <a href="/site/{{ s.site_id }}" class="btn btn-primary" style="flex: 1 1 150px; justify-content: center; text-align: center; text-decoration: none;">
+                <i class="fa-solid fa-gauge-high"></i> Open Dashboard
             </a>
             <a href="/portal/{{ s.domain }}" target="_blank" class="btn" style="text-decoration: none; background: rgba(0,212,255,0.12); color: var(--neon-cyan); border: 1px solid rgba(0,212,255,0.35);">
                 <i class="fa-solid fa-mask"></i> Clone
@@ -85,10 +92,61 @@
     {% else %}
     <div class="card full-width" style="grid-column: 1 / -1; text-align: center; padding: 36px;">
         <p style="color: var(--text-muted); font-size: 0.95rem;">
-            No customer websites registered yet. Enter a domain above or click <strong>Protect Website</strong> in the MIRAGE Shield Chrome Extension!
+            No customer websites registered yet. Enter a domain above, paste a <strong>Sync Devices</strong> link from another device, or click <strong>Protect Website</strong> in the MIRAGE Shield Chrome Extension!
         </p>
     </div>
     {% endfor %}
+</div>
+
+<!-- Cross-Device Sync Modal (Phone / Tablet / Laptop) -->
+<div id="sync-devices-modal" class="aim-overlay" style="display: none;" onclick="if(event.target===this) closeCrossDeviceSyncModal()">
+    <div class="aim-dialog" style="max-width: 620px;">
+        <div class="aim-header">
+            <div class="aim-title-wrap">
+                <div class="aim-eyebrow">Cross-Device Continuity</div>
+                <h3 class="aim-title">Sync Protected Sites &amp; Logs to Phone / Tablet</h3>
+            </div>
+            <button type="button" onclick="closeCrossDeviceSyncModal()" class="aim-close-btn">&times; Close</button>
+        </div>
+        <div class="aim-body" style="display: flex; flex-direction: column; gap: 16px;">
+            <div style="background: var(--bg-dark); border: 1px solid var(--border); border-radius: 10px; padding: 14px;">
+                <div style="font-size: 0.85rem; font-weight: 700; color: var(--neon-cyan); margin-bottom: 6px;">
+                    <i class="fa-solid fa-laptop"></i> 1. Export from This Device
+                </div>
+                <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px;">
+                    Generates an instant sync URL with all protected websites, keys, and recent attacks to open on your phone or tablet.
+                </p>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button type="button" id="btnGenSyncLink" onclick="generateSyncLinkNow()" class="btn btn-primary">
+                        <i class="fa-solid fa-link"></i> Generate &amp; Copy Sync Link
+                    </button>
+                    <button type="button" id="btnShareSyncLink" onclick="shareSyncLinkNative()" class="btn" style="display:none; background: rgba(0,255,65,0.12); color: var(--neon-green); border: 1px solid rgba(0,255,65,0.35);">
+                        <i class="fa-solid fa-share-nodes"></i> Share to Phone
+                    </button>
+                </div>
+                <textarea id="sync-export-output" readonly rows="3" placeholder="Click 'Generate & Copy Sync Link' above..."
+                          style="display:none; width:100%; margin-top:10px; padding:10px; background:var(--bg-darker); color:var(--neon-green); border:1px solid var(--border); border-radius:6px; font-family:monospace; font-size:0.75rem; word-break:break-all;"></textarea>
+                <div id="sync-export-status" style="margin-top:8px; font-size:0.78rem; color:var(--neon-green);"></div>
+            </div>
+
+            <div style="background: var(--bg-dark); border: 1px solid var(--border); border-radius: 10px; padding: 14px;">
+                <div style="font-size: 0.85rem; font-weight: 700; color: var(--neon-green); margin-bottom: 6px;">
+                    <i class="fa-solid fa-mobile-screen"></i> 2. Import on This Device
+                </div>
+                <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px;">
+                    Paste a MIRAGE sync link copied from your laptop to restore sites &amp; telemetry here immediately.
+                </p>
+                <textarea id="sync-import-input" rows="3" placeholder="Paste https://.../sites#sync=... or sync code here"
+                          style="width:100%; padding:10px; background:var(--bg-darker); color:var(--text-bright); border:1px solid var(--border); border-radius:6px; font-family:monospace; font-size:0.75rem;"></textarea>
+                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px;">
+                    <button type="button" onclick="importSyncFromInput()" class="btn btn-success">
+                        <i class="fa-solid fa-cloud-arrow-down"></i> Import &amp; Sync Now
+                    </button>
+                    <span id="sync-import-status" style="font-size:0.78rem; color:var(--neon-cyan);"></span>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 {% endblock %}
 
@@ -132,16 +190,16 @@ function renderSitesGrid(sites) {
         const creds = Number(s.cred_count || 0);
         return `
         <div class="card" style="display: flex; flex-direction: column; gap: 12px; border-top: 3px solid var(--neon-cyan);">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
-                <div>
-                    <h3 style="color: var(--text-bright); font-size: 1.05rem; margin-bottom: 3px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">
+                <div style="min-width: 0; flex: 1;">
+                    <h3 style="color: var(--text-bright); font-size: 1.05rem; margin-bottom: 3px; overflow-wrap: anywhere;">
                         <i class="fa-solid fa-globe" style="color: var(--neon-cyan);"></i> ${dom}
                     </h3>
-                    <div style="font-size: 0.78rem; color: var(--text-muted);">
+                    <div style="font-size: 0.78rem; color: var(--text-muted); overflow-wrap: anywhere;">
                         Owner: <strong style="color: var(--text-main);">${owner}</strong> &bull; ID: <code>${esc(s.site_id)}</code>
                     </div>
                 </div>
-                <span class="badge badge-scanner" style="white-space: nowrap;">SHIELD ACTIVE</span>
+                <span class="badge badge-scanner" style="white-space: nowrap; flex-shrink: 0;">SHIELD ACTIVE</span>
             </div>
             <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: var(--bg-dark); border: 1px solid var(--border); border-radius: 8px; padding: 10px; text-align: center;">
                 <div><div style="font-size: 1.15rem; font-weight: 700; color: var(--neon-yellow);">${absorbed}</div><div style="font-size: 0.7rem; color: var(--text-muted);">Absorbed</div></div>
@@ -152,8 +210,8 @@ function renderSitesGrid(sites) {
                 Key: ${keyPrefix}••••••••••••
             </div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto;">
-                <a href="/site/${sid}" class="btn btn-primary" style="flex: 1; text-align: center; text-decoration: none;">
-                    <i class="fa-solid fa-gauge-high"></i> Open Personal Dashboard
+                <a href="/site/${sid}" class="btn btn-primary" style="flex: 1 1 150px; justify-content: center; text-align: center; text-decoration: none;">
+                    <i class="fa-solid fa-gauge-high"></i> Open Dashboard
                 </a>
                 <a href="/portal/${encodeURIComponent(s.domain)}" target="_blank" class="btn" style="text-decoration: none; background: rgba(0,212,255,0.12); color: var(--neon-cyan); border: 1px solid rgba(0,212,255,0.35);">
                     <i class="fa-solid fa-mask"></i> Clone
@@ -180,34 +238,120 @@ function deleteCustomerSite(siteId, domain) {
         }));
 }
 
+let _hydratedDone = false;
+
 async function refreshSitesList() {
     try {
         const r = await fetch('/api/sites', { cache: 'no-store' });
         if (!r.ok) return;
         const d = await r.json();
-        if (d && Array.isArray(d.sites) && d.sites.length) {
-            renderSitesGrid(d.sites);
-            if (window.MirageSiteSync) window.MirageSiteSync.saveMany(d.sites);
+        if (d && Array.isArray(d.sites)) {
+            if (d.sites.length > 0) {
+                renderSitesGrid(d.sites);
+                if (window.MirageSiteSync) window.MirageSiteSync.saveMany(d.sites);
+            } else if (_hydratedDone && (!window.MirageSiteSync || !window.MirageSiteSync.getCachedSites().length)) {
+                renderSitesGrid([]);
+            }
         }
     } catch {}
 }
 
+let _lastGeneratedSyncUrl = '';
+
+function openCrossDeviceSyncModal() {
+    const m = document.getElementById('sync-devices-modal');
+    if (m) m.style.display = 'flex';
+}
+
+function closeCrossDeviceSyncModal() {
+    const m = document.getElementById('sync-devices-modal');
+    if (m) m.style.display = 'none';
+}
+
+async function generateSyncLinkNow() {
+    const btn = document.getElementById('btnGenSyncLink');
+    const out = document.getElementById('sync-export-output');
+    const st = document.getElementById('sync-export-status');
+    const shareBtn = document.getElementById('btnShareSyncLink');
+    if (!window.MirageSiteSync || !window.MirageSiteSync.buildSyncLink) return;
+    btn.disabled = true;
+    st.textContent = 'Building snapshot link...';
+    try {
+        const res = await window.MirageSiteSync.buildSyncLink();
+        _lastGeneratedSyncUrl = res.url;
+        out.value = res.url;
+        out.style.display = 'block';
+        if (navigator.share) shareBtn.style.display = 'inline-flex';
+        if (navigator.clipboard) await navigator.clipboard.writeText(res.url).catch(() => {});
+        st.textContent = `Copied sync link (${res.siteCount} sites, ${res.eventCount} recent events). Open this link on your phone or tablet.`;
+    } catch (e) {
+        st.textContent = 'Could not generate sync link: ' + e;
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+function shareSyncLinkNative() {
+    if (navigator.share && _lastGeneratedSyncUrl) {
+        navigator.share({ title: 'MIRAGE Shield Device Sync', url: _lastGeneratedSyncUrl }).catch(() => {});
+    }
+}
+
+async function importSyncFromInput() {
+    const inp = document.getElementById('sync-import-input');
+    const st = document.getElementById('sync-import-status');
+    const raw = (inp.value || '').trim();
+    if (!raw) {
+        st.textContent = 'Paste a sync link first.';
+        return;
+    }
+    st.textContent = 'Importing & syncing...';
+    try {
+        const res = await window.MirageSiteSync.importSyncPayload(raw);
+        _lastSitesSig = '';
+        renderSitesGrid(res.sites || []);
+        st.textContent = `Synced ${(res.sites || []).length} protected website(s) to this device!`;
+        setTimeout(() => closeCrossDeviceSyncModal(), 900);
+    } catch (e) {
+        st.textContent = 'Error: ' + (e.message || 'Invalid sync link');
+    }
+}
+
+window.addEventListener('mirage:synced', (ev) => {
+    const detail = ev.detail || {};
+    if (Array.isArray(detail.sites)) {
+        _lastSitesSig = '';
+        renderSitesGrid(detail.sites);
+    }
+    const fb = document.getElementById('sites-feedback');
+    if (fb && detail.imported) {
+        fb.style.display = 'block';
+        fb.textContent = `Synced ${(detail.sites || []).length} protected website(s) & telemetry from cross-device link.`;
+    }
+});
+
 document.addEventListener('DOMContentLoaded', async () => {
     _lastSitesSig = sitesSignature(SERVER_SITES);
+    const cached = window.MirageSiteSync ? window.MirageSiteSync.getCachedSites() : [];
+    if (cached && cached.length && (!SERVER_SITES.length || sitesSignature(cached) !== _lastSitesSig)) {
+        renderSitesGrid(cached);
+    }
+    const tasks = [refreshSitesList()];
     if (window.MirageSiteSync) {
-        // Paint persisted local sites & counters immediately so there is zero empty/0 flash
-        const cached = window.MirageSiteSync.getCachedSites();
-        if (cached && cached.length && (!SERVER_SITES.length || sitesSignature(cached) !== _lastSitesSig)) {
-            renderSitesGrid(cached);
-        }
-        const synced = await window.MirageSiteSync.restoreMissingSites(SERVER_SITES);
-        if (synced && synced.length) {
-            renderSitesGrid(synced);
-        }
+        tasks.push(window.MirageSiteSync.restoreMissingSites(SERVER_SITES));
+    }
+    const results = await Promise.all(tasks);
+    _hydratedDone = true;
+    const synced = results[1];
+    if (synced && synced.length) {
+        renderSitesGrid(synced);
     }
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) refreshSitesList();
     });
+    setInterval(() => {
+        if (!document.hidden) refreshSitesList();
+    }, 6000);
 });
 
 function registerCustomerSite() {

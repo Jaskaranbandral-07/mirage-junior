@@ -31,9 +31,9 @@
 <div class="card full-width">
     <!-- Search & Actions Bar -->
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 14px; flex-wrap: wrap;">
-        <form method="GET" action="/attacks" class="search-bar" style="margin-bottom: 0; flex: 1; min-width: 280px; display: flex; gap: 8px;">
+        <form method="GET" action="/attacks" class="search-bar" style="margin-bottom: 0; flex: 1 1 240px; min-width: 0; display: flex; gap: 8px; flex-wrap: wrap;">
             {% if protocol %}<input type="hidden" name="protocol" value="{{ protocol }}">{% endif %}
-            <input type="text" name="search" placeholder="Search by IP, event, country, or MITRE technique..." value="{{ search or '' }}" style="flex: 1;">
+            <input type="text" name="search" placeholder="Search by IP, event, country, or MITRE technique..." value="{{ search or '' }}" style="flex: 1 1 180px; min-width: 0;">
             <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
             {% if search or (protocol and protocol != 'ALL') %}
             <a href="/attacks" class="btn" style="background: rgba(255,68,68,0.15); color: var(--neon-red); border: 1px solid rgba(255,68,68,0.3); text-decoration: none;">
@@ -42,7 +42,7 @@
             {% endif %}
         </form>
 
-        <div style="display: flex; gap: 10px; align-items: center;">
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
             <span id="attacks-showing-meta" style="font-size: 0.85rem; color: var(--text-muted);">
                 Showing <strong>{{ ((page - 1) * per_page + 1) if total > 0 else 0 }}-{{ [page * per_page, total] | min }}</strong> of <strong>{{ total }}</strong>
             </span>
@@ -53,7 +53,7 @@
     </div>
 
     <!-- Attacks Table (10 Rows) -->
-    <div style="overflow-x: auto;">
+    <div class="table-responsive">
         <table class="data-table">
             <thead>
                 <tr>
@@ -259,6 +259,23 @@ function renderAttacksFeed(feed) {
     const pageEl = document.getElementById('attacks-page-meta');
     if (pageEl) pageEl.innerHTML = `Page <strong>${Number(feed.page || 1)}</strong> of <strong>${Number(feed.total_pages || 1)}</strong> (${Number(feed.total || 0)} total attacks)`;
 
+    const pagerEl = document.getElementById('attacks-pager');
+    if (pagerEl) {
+        const curPage = Number(feed.page || 1);
+        const totPages = Math.max(1, Number(feed.total_pages || 1));
+        const qSuffix = (ATTACK_FILTER_STATE.search ? '&search=' + encodeURIComponent(ATTACK_FILTER_STATE.search) : '')
+            + (ATTACK_FILTER_STATE.protocol ? '&protocol=' + encodeURIComponent(ATTACK_FILTER_STATE.protocol) : '');
+        const prevHtml = curPage > 1
+            ? `<a href="/attacks?page=1${qSuffix}" class="btn" style="text-decoration: none;">&laquo; First</a>
+               <a href="/attacks?page=${curPage - 1}${qSuffix}" class="btn" style="text-decoration: none;">&larr; Prev</a>`
+            : `<span class="btn" style="opacity: 0.4; cursor: not-allowed;">&larr; Prev</span>`;
+        const nextHtml = curPage < totPages
+            ? `<a href="/attacks?page=${curPage + 1}${qSuffix}" class="btn" style="text-decoration: none;">Next &rarr;</a>
+               <a href="/attacks?page=${totPages}${qSuffix}" class="btn" style="text-decoration: none;">Last &raquo;</a>`
+            : `<span class="btn" style="opacity: 0.4; cursor: not-allowed;">Next &rarr;</span>`;
+        pagerEl.innerHTML = `${prevHtml}<span style="display: inline-flex; align-items: center; padding: 0 12px; font-weight: 600; color: var(--neon-blue); background: rgba(0, 180, 216, 0.1); border-radius: 6px;">${curPage}</span>${nextHtml}`;
+    }
+
     const tbody = document.getElementById('attacks-tbody');
     if (!tbody) return;
     if (!events.length) {
@@ -305,15 +322,20 @@ async function refreshAttacksFeed() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+    const tasks = [refreshAttacksFeed()];
     if (window.MirageSiteSync && window.MirageSiteSync.ensureHydrated) {
-        const h = await window.MirageSiteSync.ensureHydrated();
-        if (h.restored || _attacksCache.length === 0) {
-            await refreshAttacksFeed();
-        }
+        tasks.push(window.MirageSiteSync.ensureHydrated());
+    }
+    const [, h] = await Promise.all(tasks);
+    if (h && h.restored) {
+        await refreshAttacksFeed();
     }
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) refreshAttacksFeed();
     });
+    setInterval(() => {
+        if (!document.hidden) refreshAttacksFeed();
+    }, 5000);
 });
 </script>
 {% endblock %}

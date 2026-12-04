@@ -62,9 +62,10 @@
             flex-wrap: wrap;
             gap: 14px;
         }
-        .clone-form { display: flex; gap: 10px; flex: 1; min-width: 280px; }
+        .clone-form { display: flex; gap: 10px; flex: 1 1 240px; min-width: 0; flex-wrap: wrap; }
         .clone-form input {
-            flex: 1;
+            flex: 1 1 200px;
+            min-width: 0;
             padding: 10px 14px;
             background: #0d1117;
             border: 1px solid var(--border);
@@ -94,7 +95,7 @@
 
         .stats-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
             gap: 16px;
             margin-bottom: 22px;
         }
@@ -120,6 +121,20 @@
             border-radius: 10px;
             padding: 20px;
             margin-bottom: 18px;
+            min-width: 0;
+            max-width: 100%;
+        }
+        .table-scroll {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .table-scroll td, .table-scroll th { white-space: nowrap; }
+        @media (max-width: 768px) {
+            .header { padding: 14px 16px; }
+            .container { padding: 14px; }
+            .stat-card .number { font-size: 24px; }
+            .sub-meta { overflow-wrap: anywhere; }
         }
         .panel h3 { color: var(--neon-cyan); font-size: 15px; margin-bottom: 14px; }
         .chart-container { height: 240px; }
@@ -210,6 +225,7 @@
         <!-- Activity Log -->
         <div class="panel">
             <h3><i class="fa-solid fa-stream"></i> Live Reverse Proxy Decisions</h3>
+            <div class="table-scroll">
             <table>
                 <thead>
                     <tr><th>Time</th><th>Client IP</th><th>Method</th><th>Path</th><th>Score</th><th>Decision</th></tr>
@@ -218,17 +234,20 @@
                     <tr><td colspan="6" style="color:#8b949e;text-align:center;">Waiting for traffic...</td></tr>
                 </tbody>
             </table>
+            </div>
         </div>
 
         <!-- Captured Credentials -->
         <div class="panel">
             <h3><i class="fa-solid fa-user-secret"></i> Credentials Captured Inside Fake Clone</h3>
+            <div class="table-scroll">
             <table>
                 <thead><tr><th>Timestamp</th><th>Attacker IP</th><th>Endpoint</th><th>Username</th><th>Password</th></tr></thead>
                 <tbody id="creds-log">
                     <tr><td colspan="5" style="color:#8b949e;text-align:center;">No credentials captured yet.</td></tr>
                 </tbody>
             </table>
+            </div>
         </div>
     </div>
 

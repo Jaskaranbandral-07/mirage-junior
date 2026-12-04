@@ -10,11 +10,39 @@ import io
 import sqlite3
 import json
 import os
-import time
 import zipfile
 import config.settings as settings_cfg
+from database import cloud_sync
 from database.db_manager import DatabaseManager
 from engine.scoring_engine import ScoringEngine
+
+
+def _hydrate_from_cloud(db_mgr: DatabaseManager = None):
+    """If optional Cloud KV persistence is configured, pull remote multi-device state."""
+    if not cloud_sync.is_configured():
+        return
+    remote = cloud_sync.pull_state()
+    if remote:
+        (db_mgr or DatabaseManager()).restore_full_state(remote)
+
+
+def _push_cloud_snapshot(db_mgr: DatabaseManager = None):
+    """If optional Cloud KV persistence is configured, push latest state for all devices."""
+    if not cloud_sync.is_configured():
+        return
+    snap = (db_mgr or DatabaseManager()).export_full_state()
+    cloud_sync.push_state(snap)
+
+
+def _build_share_url(base_url: str, site: dict) -> str:
+    """Build a cross-container, cross-device resilient customer share link."""
+    from urllib.parse import quote
+    target = quote(site.get('target_url') or '', safe='')
+    owner = quote(site.get('owner_name') or 'Customer', safe='')
+    return (
+        f"{base_url}/site/{site['site_id']}"
+        f"?key={site['dashboard_key']}&target={target}&owner={owner}"
+    )
 
 dashboard_bp = Blueprint('dashboard', __name__)
 
@@ -95,10 +123,12 @@ def portal_relative_navigation():
 def sites_hub():
     """Main home & multi-tenant Protected Websites directory."""
     db_mgr = DatabaseManager()
+    _hydrate_from_cloud(db_mgr)
     sites = db_mgr.list_sites()
     demo_target_url = getattr(settings_cfg, 'DEMO_TARGET_URL', '')
     return render_template('sites.html', sites=sites, demo_target_url=demo_target_url,
-                           is_vercel=bool(os.getenv('VERCEL')))
+                           is_vercel=bool(os.getenv('VERCEL')),
+                           cloud_sync_enabled=cloud_sync.is_configured())
 
 
 def _no_store_json(payload: dict, status: int = 200):
@@ -185,6 +215,7 @@ def _query_quarantine_feed() -> dict:
 @dashboard_bp.route('/attacks')
 def attacks():
     """Full attack log page with pagination, search, and protocol filtering."""
+    _hydrate_from_cloud()
     feed = _query_attacks_feed(
         page=request.args.get('page', 1, type=int),
         per_page=10,
@@ -198,6 +229,7 @@ def attacks():
 @dashboard_bp.route('/attacker/<ip>')
 def attacker(ip):
     """Single attacker deep-dive page with timeline."""
+    _hydrate_from_cloud()
     db = get_db()
     # Attacker profile
     profile = db.execute("SELECT * FROM attackers WHERE ip_address = ?", (ip,)).fetchone()
@@ -236,6 +268,7 @@ def attacker(ip):
 @dashboard_bp.route('/quarantine')
 def quarantine():
     """Quarantine management page."""
+    _hydrate_from_cloud()
     return render_template('quarantine.html', **_query_quarantine_feed())
 
 
@@ -290,14 +323,47 @@ def settings():
                            quarantine_threshold=quarantine_threshold)
 
 
+def _merge_shield_db_stats(stats: dict, db_mgr: DatabaseManager, site_id: str = None) -> dict:
+    """Hydrate Shield KPI counters from persistent DB telemetry across serverless containers."""
+    _hydrate_from_cloud(db_mgr)
+    conn = db_mgr.get_connection()
+    try:
+        if site_id and site_id != 'global':
+            ev_count = conn.execute("SELECT COUNT(*) FROM events WHERE site_id = ?", (site_id,)).fetchone()[0]
+            blk_count = conn.execute("SELECT COUNT(DISTINCT ip_address) FROM quarantine_log WHERE is_active = 1 AND site_id = ?", (site_id,)).fetchone()[0]
+            cred_count = conn.execute("SELECT COUNT(*) FROM credentials WHERE site_id = ?", (site_id,)).fetchone()[0]
+            site_row = conn.execute("SELECT COALESCE(total_absorbed, 0) FROM sites WHERE site_id = ?", (site_id,)).fetchone()
+            absorbed_sum = site_row[0] if site_row else 0
+        else:
+            ev_count = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+            blk_count = conn.execute("SELECT COUNT(DISTINCT ip_address) FROM quarantine_log WHERE is_active = 1").fetchone()[0]
+            cred_count = conn.execute("SELECT COUNT(*) FROM credentials").fetchone()[0]
+            absorbed_sum = conn.execute("SELECT COALESCE(SUM(total_absorbed), 0) FROM sites").fetchone()[0]
+    finally:
+        conn.close()
+
+    merged = dict(stats or {})
+    db_hits = max(int(ev_count or 0), int(absorbed_sum or 0))
+    merged['redirected'] = max(int(merged.get('redirected') or 0), db_hits)
+    merged['total_requests'] = max(
+        int(merged.get('total_requests') or 0),
+        int(merged.get('allowed') or 0) + int(merged.get('redirected') or 0),
+        db_hits,
+    )
+    merged['blocked'] = max(int(merged.get('blocked') or 0), int(blk_count or 0))
+    merged['credentials_captured'] = max(int(merged.get('credentials_captured') or 0), int(cred_count or 0))
+    return merged
+
+
 @dashboard_bp.route('/shield')
 def shield_page():
     """MIRAGE Shield Deception-as-a-Service control panel."""
     from mirage_shield.shield_proxy import get_shield_instance
     shield = get_shield_instance()
     db_mgr = DatabaseManager()
+    shield_stats = _merge_shield_db_stats(shield.get_full_stats(), db_mgr)
     sites = db_mgr.list_sites()
-    return render_template('shield.html', shield_stats=shield.get_full_stats(), sites=sites)
+    return render_template('shield.html', shield_stats=shield_stats, sites=sites)
 
 
 @dashboard_bp.route('/extension')
@@ -412,7 +478,12 @@ def api_sdk_download(lang):
 
 
 def _resolve_or_recover_site(db_mgr: DatabaseManager, site_id: str, payload: dict = None):
-    """Fetch a site workspace, or auto-recover it across serverless containers from context."""
+    """Fetch a site workspace, or auto-recover it across serverless containers & devices."""
+    site = db_mgr.get_site(site_id)
+    if site:
+        return site
+
+    _hydrate_from_cloud(db_mgr)
     site = db_mgr.get_site(site_id)
     if site:
         return site
@@ -429,11 +500,14 @@ def _resolve_or_recover_site(db_mgr: DatabaseManager, site_id: str, payload: dic
         try:
             norm_id, _, norm_url = db_mgr.normalize_site_target(candidate)
             if norm_id == site_id:
+                owner_name = (payload.get('owner_name') or request.args.get('owner') or 'Customer').strip()
+                pref_api = payload.get('api_key') or request.args.get('api_key')
+                pref_dash = payload.get('dashboard_key') or request.args.get('key')
                 return db_mgr.register_or_get_site(
                     norm_url,
-                    owner_name=(payload.get('owner_name') or 'Customer').strip(),
-                    preferred_api_key=payload.get('api_key'),
-                    preferred_dashboard_key=payload.get('dashboard_key'),
+                    owner_name=owner_name,
+                    preferred_api_key=pref_api,
+                    preferred_dashboard_key=pref_dash,
                 )
         except ValueError:
             pass
@@ -465,7 +539,7 @@ def site_dashboard(site_id):
 
     site_data = db_mgr.get_site_dashboard_data(site_id)
     base_url = request.host_url.rstrip('/')
-    share_url = f"{base_url}/site/{site_id}?key={site['dashboard_key']}"
+    share_url = _build_share_url(base_url, site)
     portal_url = f"{base_url}/portal/{site['domain']}"
     return render_template(
         'site_dashboard.html',
@@ -480,78 +554,6 @@ def site_dashboard(site_id):
 
 
 # ─── API ROUTES (for AJAX auto-refresh) ────────────────────────────────
-
-@dashboard_bp.route('/api/stats')
-def api_stats():
-    """JSON stats endpoint for dashboard auto-refresh."""
-    db = get_db()
-    total_hits = db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
-    unique_ips = db.execute("SELECT COUNT(*) FROM attackers").fetchone()[0]
-    creds_captured = db.execute("SELECT COUNT(*) FROM credentials").fetchone()[0]
-    avg_score_row = db.execute("SELECT AVG(threat_score) FROM attackers WHERE threat_score > 0").fetchone()[0]
-    avg_score = int(avg_score_row) if avg_score_row else 0
-    quarantined = db.execute("SELECT COUNT(DISTINCT ip_address) FROM quarantine_log WHERE is_active = 1").fetchone()[0]
-
-    # Threat distribution
-    scanner = db.execute("SELECT COUNT(*) FROM attackers WHERE classification = 'SCANNER'").fetchone()[0]
-    suspicious = db.execute("SELECT COUNT(*) FROM attackers WHERE classification = 'SUSPICIOUS'").fetchone()[0]
-    active_threat = db.execute("SELECT COUNT(*) FROM attackers WHERE classification = 'ACTIVE_THREAT'").fetchone()[0]
-    critical = db.execute("SELECT COUNT(*) FROM attackers WHERE classification = 'CRITICAL'").fetchone()[0]
-
-    # Top countries
-    countries = {}
-    for row in db.execute(
-        "SELECT country, COUNT(*) as cnt FROM attackers WHERE country IS NOT NULL AND country != '' GROUP BY country ORDER BY cnt DESC LIMIT 5"
-    ).fetchall():
-        countries[row['country']] = row['cnt']
-
-    # MITRE stats
-    mitre_stats = {}
-    for row in db.execute(
-        "SELECT mitre_id, COUNT(*) as cnt FROM events WHERE mitre_id IS NOT NULL AND mitre_id != '' GROUP BY mitre_id ORDER BY cnt DESC LIMIT 8"
-    ).fetchall():
-        mitre_stats[row['mitre_id']] = row['cnt']
-
-    # Hourly attack timeline (last 24h)
-    hourly = []
-    for row in db.execute(
-        """SELECT strftime('%H', timestamp) as hour, COUNT(*) as cnt 
-           FROM events WHERE timestamp >= datetime('now', '-24 hours') 
-           GROUP BY hour ORDER BY hour"""
-    ).fetchall():
-        hourly.append({'hour': row['hour'], 'count': row['cnt']})
-
-    # Recent quarantines
-    recent_quarantines = [dict(r) for r in db.execute(
-        "SELECT * FROM quarantine_log WHERE is_active = 1 ORDER BY blocked_at DESC LIMIT 5"
-    ).fetchall()]
-
-    db.close()
-    return jsonify({
-        'total_hits': total_hits,
-        'unique_ips': unique_ips,
-        'creds_captured': creds_captured,
-        'avg_threat_score': avg_score,
-        'ips_quarantined': quarantined,
-        'threat_distribution': {'Scanner': scanner, 'Suspicious': suspicious, 'Active': active_threat, 'Critical': critical},
-        'top_countries': countries,
-        'mitre_stats': mitre_stats,
-        'hourly_timeline': hourly,
-        'recent_quarantines': recent_quarantines
-    })
-
-
-@dashboard_bp.route('/api/events')
-def api_events():
-    """JSON endpoint for live event feed."""
-    db = get_db()
-    events = [dict(r) for r in db.execute(
-        """SELECT e.*, a.country, a.classification FROM events e 
-           LEFT JOIN attackers a ON e.ip_address = a.ip_address 
-           ORDER BY e.timestamp DESC LIMIT 20"""
-    ).fetchall()]
-    db.close()
-    return jsonify({'events': events})
 
 
 @dashboard_bp.route('/api/unblock/<ip>', methods=['POST'])
@@ -572,6 +574,7 @@ def api_unblock(ip):
         get_shield_instance().analyzer.unblock_ip(ip)
     except Exception:
         pass
+    _push_cloud_snapshot()
     return jsonify({'status': 'success', 'message': f'IP {ip} has been unblocked.'})
 
 
@@ -618,13 +621,15 @@ def api_export_csv():
 def api_sites_list():
     """List all registered customer websites with live per-site counters."""
     db_mgr = DatabaseManager()
-    return _no_store_json({'sites': db_mgr.list_sites()})
+    _hydrate_from_cloud(db_mgr)
+    return _no_store_json({'sites': db_mgr.list_sites(), 'cloud_sync_enabled': cloud_sync.is_configured()})
 
 
 @dashboard_bp.route('/api/state/export')
 def api_state_export():
     """Export full persistent state snapshot so browsers survive restarts & cold lambdas."""
     db_mgr = DatabaseManager()
+    _hydrate_from_cloud(db_mgr)
     return _no_store_json({'success': True, 'state': db_mgr.export_full_state()})
 
 
@@ -637,7 +642,9 @@ def api_state_restore():
         return _no_store_json({'success': False, 'error': 'Invalid state payload'}, 400)
 
     db_mgr = DatabaseManager()
+    _hydrate_from_cloud(db_mgr)
     summary = db_mgr.restore_full_state(state)
+    _push_cloud_snapshot(db_mgr)
     return _no_store_json({
         'success': True,
         'summary': summary,
@@ -649,6 +656,7 @@ def api_state_restore():
 @dashboard_bp.route('/api/attacks/feed')
 def api_attacks_feed():
     """JSON feed for /attacks client hydration & zero-reload refreshes."""
+    _hydrate_from_cloud()
     feed = _query_attacks_feed(
         page=request.args.get('page', 1, type=int),
         per_page=10,
@@ -661,6 +669,7 @@ def api_attacks_feed():
 @dashboard_bp.route('/api/quarantine/feed')
 def api_quarantine_feed():
     """JSON feed for /quarantine client hydration & zero-reload refreshes."""
+    _hydrate_from_cloud()
     return _no_store_json(_query_quarantine_feed())
 
 
@@ -693,7 +702,10 @@ def api_sites_restore():
         except Exception:
             continue
 
-    return jsonify({'success': True, 'restored': restored, 'sites': db_mgr.list_sites()})
+    if restored > 0:
+        _push_cloud_snapshot(db_mgr)
+
+    return _no_store_json({'success': True, 'restored': restored, 'sites': db_mgr.list_sites()})
 
 
 @dashboard_bp.route('/api/sites/register', methods=['POST'])
@@ -707,14 +719,15 @@ def api_sites_register():
     try:
         db_mgr = DatabaseManager()
         site = db_mgr.register_or_get_site(target_url, owner_name=owner_name)
+        _push_cloud_snapshot(db_mgr)
         base_url = request.host_url.rstrip('/')
-        return jsonify({
+        return _no_store_json({
             'success': True,
             'site': site,
             'site_id': site['site_id'],
             'api_key': site['api_key'],
             'dashboard_url': f"/site/{site['site_id']}",
-            'share_url': f"{base_url}/site/{site['site_id']}?key={site['dashboard_key']}",
+            'share_url': _build_share_url(base_url, site),
             'portal_url': f"/portal/{site['domain']}",
         })
     except ValueError as e:
@@ -804,8 +817,9 @@ def api_site_test_absorb(site_id):
 
     dash_data = db_mgr.get_site_dashboard_data(site_id)
     dash_data['site'] = db_mgr.get_site(site_id) or site
+    _push_cloud_snapshot(db_mgr)
 
-    return jsonify({
+    return _no_store_json({
         'success': True,
         'site_id': site_id,
         'absorbed_path': path,
@@ -819,10 +833,12 @@ def api_site_test_absorb(site_id):
 @dashboard_bp.route('/api/site/<site_id>/clear', methods=['POST'])
 def api_site_clear(site_id):
     """Purge telemetry strictly for one customer website."""
+    payload = request.get_json(silent=True) or {}
     db_mgr = DatabaseManager()
-    if not _resolve_or_recover_site(db_mgr, site_id):
+    if not _resolve_or_recover_site(db_mgr, site_id, payload=payload):
         return jsonify({'status': 'error', 'message': 'Site not found'}), 404
     db_mgr.clear_site_telemetry(site_id)
+    _push_cloud_snapshot(db_mgr)
     return jsonify({'status': 'success', 'message': f'Cleared telemetry for {site_id}.'})
 
 
@@ -830,9 +846,11 @@ def api_site_clear(site_id):
 def api_site_delete(site_id):
     """Delete a customer site workspace."""
     db_mgr = DatabaseManager()
+    _hydrate_from_cloud(db_mgr)
     if not db_mgr.get_site(site_id):
         return jsonify({'status': 'error', 'message': 'Site not found'}), 404
     db_mgr.delete_site(site_id)
+    _push_cloud_snapshot(db_mgr)
     return jsonify({'status': 'success', 'message': f'Deleted workspace {site_id}.'})
 
 
@@ -850,6 +868,9 @@ def api_ingest_backend_attack():
 
     db_mgr = DatabaseManager()
     site = db_mgr.get_site_by_api_key(site_key)
+    if not site:
+        _hydrate_from_cloud(db_mgr)
+        site = db_mgr.get_site_by_api_key(site_key)
     if not site:
         return jsonify({'success': False, 'error': 'Invalid site API key'}), 403
 
@@ -914,6 +935,7 @@ def api_ingest_backend_attack():
 
     db_mgr.increment_site_deception(site_id, absorbed_delta=1, fake_records_delta=fake_count)
     ScoringEngine().calculate_threat_score(ip, site_id=site_id)
+    _push_cloud_snapshot(db_mgr)
 
     return jsonify({'success': True, 'site_id': site_id, 'absorbed': True})
 
@@ -926,10 +948,11 @@ def api_shield_stats():
     from mirage_shield.shield_proxy import get_shield_instance
     site_id = (request.args.get('site_id') or '').strip() or None
     shield = get_shield_instance()
-    data = shield.get_full_stats(site_id=site_id)
+    db_mgr = DatabaseManager()
+    data = _merge_shield_db_stats(shield.get_full_stats(site_id=site_id), db_mgr, site_id=site_id)
     data['recent'] = shield.analyzer.get_recent_analysis(limit=25, site_id=site_id)
     data['credentials'] = shield.injector.get_captured_credentials(site_id=site_id)
-    return jsonify(data)
+    return _no_store_json(data)
 
 
 @dashboard_bp.route('/api/shield/clone', methods=['POST'])
@@ -947,14 +970,16 @@ def api_shield_clone():
         # Ensure site record exists even if shield had auto_init_backend=False
         if not res.get('site_id'):
             try:
-                site = DatabaseManager().register_or_get_site(res['target_url'], owner_name=owner_name)
+                db_mgr = DatabaseManager()
+                site = db_mgr.register_or_get_site(res['target_url'], owner_name=owner_name)
                 res['site'] = site
                 res['site_id'] = site['site_id']
                 res['api_key'] = site['api_key']
                 res['dashboard_url'] = f"/site/{site['site_id']}"
             except Exception:
                 pass
-    return jsonify(res), (200 if res.get('success') else 400)
+        _push_cloud_snapshot()
+    return _no_store_json(res, 200 if res.get('success') else 400)
 
 
 @dashboard_bp.route('/api/shield/simulate', methods=['POST'])
@@ -965,15 +990,6 @@ def api_shield_simulate():
     scenario = payload.get('scenario', 'sqli')
     shield = get_shield_instance()
     return jsonify(shield.run_simulation(scenario))
-
-
-@dashboard_bp.route('/api/shield/unblock/<ip>', methods=['POST'])
-def api_shield_unblock(ip):
-    """Unblock an IP quarantined by MIRAGE Shield."""
-    from mirage_shield.shield_proxy import get_shield_instance
-    shield = get_shield_instance()
-    ok = shield.unblock_ip(ip)
-    return jsonify({'success': ok, 'ip': ip})
 
 
 @dashboard_bp.route('/portal/<domain>', defaults={'subpath': ''}, methods=['GET', 'POST', 'PUT', 'DELETE'])
@@ -1109,6 +1125,7 @@ def api_clear_data():
         shield.analyzer.analysis_history.clear()
         shield.injector.injected_credentials.clear()
         shield.injector.beacon_logs.clear()
+        _push_cloud_snapshot()
 
         return jsonify({'status': 'success', 'message': 'All old/fake data cleared. Capturing real traffic only.'})
     except Exception as e:

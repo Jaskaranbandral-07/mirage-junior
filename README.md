@@ -116,8 +116,8 @@ mirage-shield/
 ├── dashboard/
 │   ├── app.py                # Flask application factory
 │   ├── routes.py             # Multi-tenant routes, /api/ingest & portal proxy
-│   ├── templates/            # Dark cyber UI (Overview, Sites, Site Dashboard, Settings)
-│   └── static/               # Neon CSS, Chart.js scripts & sci-fi logos
+│   ├── templates/            # Dark/Light cyber UI (Sites, Site Dashboard, Shield, Attacks, Settings)
+│   └── static/               # Neon CSS, Chart.js, theme/inspector JS & sci-fi logos
 │
 ├── mirage_shield/            # Core Website Deception & Backend SDK Layer
 │   ├── config.py             # Shield proxy ports, thresholds & attack signatures
@@ -150,7 +150,7 @@ Ownership is enforced in [`.github/CODEOWNERS`](.github/CODEOWNERS) and detailed
 | Contributor | GitHub & Branch | Owned Modules & Files |
 | :--- | :--- | :--- |
 | **[Jaskaran Bandral](https://github.com/Jaskaranbandral-07)** *(Team Leader — Advanced Core)* | `@Jaskaranbandral-07`<br>`feature/backend-core` | **Multi-Tenant Core, SDKs & Deception:** `mirage_shield/` (proxy, cloner, analyzer, injector, synthetic deception, Python/Node SDKs), `chrome_extension/`, `engine/` (`scoring_engine.py`, `quarantine.py`, `geo_enricher.py`, `mitre_tagger.py`), `database/`, `config/`, `main.py`, `run_shield.py`, `dashboard/routes.py` (tenant & ingestion APIs), `tests/test_shield.py`, `College_PRD.md` |
-| **[Relish Sharma](https://github.com/2024A7R009)** *(Teammate — UI, Telegram & Deploy)* | `@2024A7R009`<br>`feature/dashboard-ui` | **Dashboard UI, Alerts & Deployment:** `dashboard/` (`app.py`, HTML templates, CSS, `charts.js`, `timeline.js`), `engine/alert_manager.py` (Telegram Bot), `tests/test_scoring.py`, `vercel_app.py`, `vercel.json`, `presentation.html`, `progress_tracker.html`, `MASTER_PROJECT_EXPLANATION.md`, `*.pdf`, `*.pptx` |
+| **[Relish Sharma](https://github.com/2024A7R009)** *(Teammate — UI, Telegram & Deploy)* | `@2024A7R009`<br>`feature/dashboard-ui` | **Dashboard UI, Alerts & Deployment:** `dashboard/` (`app.py`, HTML templates, CSS, `timeline.js`, `theme_switcher.js`), `engine/alert_manager.py` (Telegram Bot), `tests/test_scoring.py`, `vercel_app.py`, `vercel.json`, `presentation.html`, `progress_tracker.html`, `MASTER_PROJECT_EXPLANATION.md`, `*.pdf`, `*.pptx` |
 
 ---
 
